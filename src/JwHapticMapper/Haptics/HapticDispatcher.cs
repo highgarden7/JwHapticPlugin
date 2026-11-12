@@ -10,144 +10,210 @@ using System.Threading.Channels;
 using System.Threading.Tasks;
 using JwHapticMapper.Config;
 using JwHapticMapper.Input;
-
 namespace JwHapticMapper.Haptics;
 
-public sealed record EventResult(string Event, string Waveform, double? LatencyMs, string Result);
-public sealed record StatusSnapshot(string Connection, EventResult[] Recent, double Average, double Maximum, int Samples, long Dropped);
-
+public sealed record EventResult(string Event, string Waveform, double? LatencyMs, string Result, string Profile);
+public sealed record StatusSnapshot(string Connection, EventResult[] Recent, double Average, double Maximum, int Samples, long Dropped, string Profile, string Process, bool Paused);
 public sealed class HapticDispatcher
 {
     private readonly HttpClient _http;
     private AppConfig _config;
     private readonly ChannelReader<MouseEvent> _reader;
+    private readonly Func<ForegroundContext> _foreground;
+    private readonly GestureMachine _gestures;
+    private readonly WheelMachine _wheel = new();
     private readonly object _gate = new();
     private readonly Queue<EventResult> _recent = new();
     private readonly Queue<double> _latencies = new();
-    private readonly Dictionary<MouseEventKind, long> _last = new();
-    private string _connection = "disconnected";
-    private long _dropped;
-    private string[] _waveforms = Array.Empty<string>();
-    public string[] Waveforms { get { lock (_gate) return (string[])_waveforms.Clone(); } }
-    public AppConfig ConfigSnapshot() { lock (_gate) return JsonSerializer.Deserialize<AppConfig>(JsonSerializer.Serialize(_config, AppConfig.Options), AppConfig.Options)!; }
-    public void Apply(AppConfig config) { lock (_gate) { _config = config; foreach (var m in config.Mappings) m.Available = _waveforms.Contains(m.Waveform); } SetEnabled(config.Enabled); }
-    public async Task PreviewAsync(string waveform)
-    {
-        try { if (!Waveforms.Contains(waveform)) throw new ArgumentException("Unknown waveform"); using var response = await _http.PostAsync("haptic/" + Uri.EscapeDataString(waveform), null); response.EnsureSuccessStatusCode(); }
-        catch (Exception ex) { AppLog.Write("Preview failed", ex); }
-    }
-    private int _enabled;
-    private long _enabledSince = Stopwatch.GetTimestamp();
-    public bool Enabled => Volatile.Read(ref _enabled) != 0;
-    public HapticDispatcher(HttpClient http, AppConfig config, ChannelReader<MouseEvent> reader)
-    { _http = http; _config = config; _reader = reader; _enabled = config.Enabled ? 1 : 0; }
-    public void SetEnabled(bool enabled)
-    {
-        Interlocked.Exchange(ref _enabledSince, Stopwatch.GetTimestamp());
-        Volatile.Write(ref _enabled, enabled ? 1 : 0);
-    }
-    public void CountDropped() => Interlocked.Increment(ref _dropped);
     private readonly Channel<MouseEvent> _overflow = Channel.CreateBounded<MouseEvent>(new BoundedChannelOptions(32) { FullMode = BoundedChannelFullMode.DropOldest, AllowSynchronousContinuations = false });
+    private readonly Channel<HapticAction> _previews = Channel.CreateBounded<HapticAction>(32);
+    private readonly Dictionary<string, long> _last = new();
+    private readonly Dictionary<string, Job> _active = new();
+    private readonly List<Job> _retired = new();
+    private string[] _waveforms = Array.Empty<string>();
+    private readonly HashSet<string> _missing = new(StringComparer.Ordinal);
+    private string _profile = "Default", _process = "";
+    private bool _paused;
+    private int _connected, _enabled;
+    private long _enabledSince = Stopwatch.GetTimestamp(), _dropped;
+    public bool Enabled => Volatile.Read(ref _enabled) != 0;
+    public string[] Waveforms { get { lock (_gate) return (string[])_waveforms.Clone(); } }
+    public HapticDispatcher(HttpClient http, AppConfig config, ChannelReader<MouseEvent> reader, Func<ForegroundContext>? foreground = null, GestureMachine? gestures = null)
+    {
+        _http = http; _config = AppConfig.Clone(config); _reader = reader; _enabled = config.Enabled ? 1 : 0;
+        _foreground = foreground ?? (() => new("", false)); _gestures = gestures ?? new(500, 4, 4, 4, 4);
+    }
+    public AppConfig ConfigSnapshot() => AppConfig.Clone(Volatile.Read(ref _config));
+    public void Apply(AppConfig config) { config.Validate(); Volatile.Write(ref _config, AppConfig.Clone(config)); SetEnabled(config.Enabled); }
+    public void SetEnabled(bool enabled) { Interlocked.Exchange(ref _enabledSince, Stopwatch.GetTimestamp()); Volatile.Write(ref _enabled, enabled ? 1 : 0); }
+    public void CountDropped() => Interlocked.Increment(ref _dropped);
+    // Called by the hook's bounded channel drop callback: no locks/logging/allocations.
     public void Dropped(MouseEvent input) { CountDropped(); _overflow.Writer.TryWrite(input); }
     public StatusSnapshot Snapshot()
     {
-        lock (_gate) return new(_connection, _recent.Reverse().ToArray(), _latencies.Count == 0 ? 0 : _latencies.Average(),
-            _latencies.Count == 0 ? 0 : _latencies.Max(), _latencies.Count, Interlocked.Read(ref _dropped));
+        lock (_gate) return new(Volatile.Read(ref _connected) == 1 ? "connected" : "disconnected", _recent.Reverse().ToArray(), _latencies.Count == 0 ? 0 : _latencies.Average(), _latencies.Count == 0 ? 0 : _latencies.Max(), _latencies.Count, Interlocked.Read(ref _dropped), _profile, _process, _paused);
     }
-    private void Connection(string value) { lock (_gate) _connection = value; }
-    private void Record(MouseEvent input, Mapping? mapping, double? latency, string result)
+    private void Record(string trigger, string waveform, double? latency, string result, string profile)
     {
         lock (_gate)
         {
-            _recent.Enqueue(new(input.Kind.ToString(), mapping?.Waveform ?? "—", latency, result));
-            while (_recent.Count > 200) _recent.Dequeue();
-            if (latency.HasValue)
-            {
-                _latencies.Enqueue(latency.Value);
-                while (_latencies.Count > 100) _latencies.Dequeue();
-            }
+            _recent.Enqueue(new(trigger, waveform, latency, result, profile)); while (_recent.Count > 200) _recent.Dequeue();
+            if (latency.HasValue) { _latencies.Enqueue(latency.Value); while (_latencies.Count > 100) _latencies.Dequeue(); }
         }
     }
-    private async Task<bool> ProbeAsync(CancellationToken token)
+    public Task PreviewAsync(string waveform) => PreviewAsync(new HapticAction { Waveform = waveform });
+    public Task PreviewAsync(HapticAction action)
+    {
+        try { AppConfig.ValidateAction(action, Volatile.Read(ref _config).Default.SequenceMaxMs, Waveforms); if (!_previews.Writer.TryWrite(AppConfig.Clone(action))) throw new InvalidOperationException("Preview queue full"); }
+        catch (Exception ex) { AppLog.Write("Preview rejected", ex); Record("Preview", "", null, "error", "Preview"); }
+        return Task.CompletedTask;
+    }
+    private async Task ProbeLoop(CancellationToken token)
     {
         try
         {
-            using var health = await _http.GetAsync("health", token);
-            health.EnsureSuccessStatusCode();
-            using var json = JsonDocument.Parse(await health.Content.ReadAsStringAsync(token));
-            if (!json.RootElement.GetProperty("ok").GetBoolean()) throw new HttpRequestException("Health ok=false");
-            using var response = await _http.GetAsync("waveforms", token);
-            response.EnsureSuccessStatusCode();
-            var names = JsonSerializer.Deserialize<string[]>(await response.Content.ReadAsStringAsync(token)) ?? throw new JsonException("Missing waveforms");
-            var allowed = new HashSet<string>(names, StringComparer.Ordinal);
-            lock (_gate)
+            while (!token.IsCancellationRequested)
             {
-                _waveforms = names;
-                foreach (var mapping in _config.Mappings)
+                try
                 {
-                    bool available = allowed.Contains(mapping.Waveform);
-                    if (!available && mapping.Available) AppLog.Write($"WARNING: unknown waveform '{mapping.Waveform}' for {mapping.Event}; mapping disabled until available");
-                    mapping.Available = available;
-                }
-            }
-            Connection("connected");
-            return true;
-        }
-        catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
-        catch (Exception ex) { AppLog.Write("Plugin probe failed; disconnected", ex); Connection("disconnected"); return false; }
-    }
-    public Mapping[] MappingSnapshot()
-    {
-        lock (_gate) return _config.Mappings.Select(m => new Mapping { Event = m.Event, Waveform = m.Waveform, Enabled = m.Enabled, Available = m.Available, MinIntervalMs = m.MinIntervalMs }).ToArray();
-    }
-    public async Task RunAsync(CancellationToken token)
-    {
-        try
-        {
-            bool connected = false;
-            long nextProbe = 0;
-            using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(5));
-            while (await timer.WaitForNextTickAsync(token))
-            {
-                while (_overflow.Reader.TryRead(out var dropped)) Record(dropped, null, null, "dropped");
-                if (Stopwatch.GetTimestamp() >= nextProbe)
-                {
-                    connected = await ProbeAsync(token);
-                    nextProbe = Stopwatch.GetTimestamp() + 2 * Stopwatch.Frequency;
-                }
-                // Bound each batch so even continuous wheel input cannot starve probes.
-                for (int i = 0; i < 32 && _reader.TryRead(out var input); i++)
-                {
-                    Mapping? mapping; lock (_gate) mapping = _config.Mappings.Find(m => m.Event == input.Kind);
-                    if (input.AgeMs > 150) { CountDropped(); Record(input, mapping, null, "dropped"); continue; }
-                    if (!Enabled || input.Timestamp < Interlocked.Read(ref _enabledSince) || mapping?.Active != true)
-                    { Record(input, mapping, null, "disabled"); continue; }
-                    if (!connected) { Record(input, mapping, null, "error"); continue; }
-                    if (_last.TryGetValue(input.Kind, out long last) && Stopwatch.GetElapsedTime(last).TotalMilliseconds < mapping.MinIntervalMs)
-                    { Record(input, mapping, null, "throttled"); continue; }
-                    _last[input.Kind] = Stopwatch.GetTimestamp();
-                    try
+                    using var health = await _http.GetAsync("health", token); health.EnsureSuccessStatusCode();
+                    using var json = JsonDocument.Parse(await health.Content.ReadAsStringAsync(token));
+                    if (!json.RootElement.GetProperty("ok").GetBoolean()) throw new HttpRequestException("Health ok=false");
+                    using var response = await _http.GetAsync("waveforms", token); response.EnsureSuccessStatusCode();
+                    var names = JsonSerializer.Deserialize<string[]>(await response.Content.ReadAsStringAsync(token)) ?? throw new JsonException("Missing waveforms");
+                    lock (_gate)
                     {
-                        using var response = await _http.PostAsync("haptic/" + Uri.EscapeDataString(mapping.Waveform), null, token);
-                        double latency = input.AgeMs;
-                        if (response.StatusCode == HttpStatusCode.NotFound)
-                        {
-                            lock (_gate) mapping.Available = false;
-                            AppLog.Write($"WARNING: waveform {mapping.Waveform} returned 404; mapping disabled");
-                            Record(input, mapping, latency, "error");
-                        }
-                        else { response.EnsureSuccessStatusCode(); Record(input, mapping, latency, "sent"); }
+                        _waveforms = names; _missing.Clear();
+                        foreach (var name in Volatile.Read(ref _config).Profiles.SelectMany(p => p.Rules).SelectMany(r => r.Action.Waveforms).Distinct())
+                            if (!names.Contains(name)) { _missing.Add(name); AppLog.Write($"WARNING: unknown waveform '{name}'; related rules disabled"); }
                     }
-                    catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
-                    catch (Exception ex)
-                    {
-                        AppLog.Write("Haptic request failed; disconnected", ex);
-                        connected = false; Connection("disconnected"); Record(input, mapping, null, "error");
-                    }
+                    Volatile.Write(ref _connected, 1);
                 }
+                catch (OperationCanceledException) when (token.IsCancellationRequested) { break; }
+                catch (Exception ex) { Volatile.Write(ref _connected, 0); AppLog.Write("Plugin probe failed", ex); }
+                await Task.Delay(2000, token);
             }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
-        catch (Exception ex) { Connection("dispatcher error"); AppLog.Write("Dispatcher failed", ex); }
+        catch (Exception ex) { Volatile.Write(ref _connected, 0); AppLog.Write("Probe loop failed", ex); }
+    }
+    public static Profile SelectProfile(AppConfig config, string process) => config.Profiles.FirstOrDefault(p => p.Match?.ProcessNames.Any(n => string.Equals(n, process, StringComparison.OrdinalIgnoreCase)) == true) ?? config.Default;
+    public static Rule? Resolve(AppConfig config, Profile profile, TriggerType type, ModifierKeys modifiers)
+    {
+        // Exact modifier sets are keys. Profile-specific rules override the same Default key, including disabled rules.
+        var own = profile.Rules.FirstOrDefault(r => r.Trigger.Type == type && r.Trigger.Keys == modifiers);
+        return own ?? (profile != config.Default && profile.InheritDefault ? config.Default.Rules.FirstOrDefault(r => r.Trigger.Type == type && r.Trigger.Keys == modifiers) : null);
+    }
+    private bool CanRun(AppConfig config, ForegroundContext context, long epoch)
+    {
+        var current = _foreground();
+        return Enabled && Volatile.Read(ref _connected) == 1 && ReferenceEquals(config, Volatile.Read(ref _config)) && epoch == Interlocked.Read(ref _enabledSince) && current.Window == context.Window && current.ProcessName == context.ProcessName && !(config.FullscreenAutoDisable && current.Fullscreen);
+    }
+    private bool Available(HapticAction action) { lock (_gate) return action.Waveforms.All(n => _waveforms.Contains(n) && !_missing.Contains(n)); }
+    private void CancelJobs() { foreach (var j in _active.Values) j.Stop.Cancel(); }
+    private sealed class Job
+    {
+        public CancellationTokenSource Stop = new();
+        public Task Task = Task.CompletedTask;
+    }
+    private void Start(string key, HapticAction action, string trigger, string profile, MouseEvent input, AppConfig config, ForegroundContext context, long epoch, int maxMs, CancellationToken token)
+    {
+        if (_active.Remove(key, out var old)) { old.Stop.Cancel(); _retired.Add(old); }
+        var job = new Job { Stop = CancellationTokenSource.CreateLinkedTokenSource(token) };
+        _active[key] = job;
+        job.Task = Execute(action, trigger, profile, input, config, context, epoch, maxMs, job.Stop.Token);
+    }
+    private async Task Execute(HapticAction action, string trigger, string profile, MouseEvent input, AppConfig config, ForegroundContext context, long epoch, int maxMs, CancellationToken token)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(token);
+        if (action.Sequence != null) limit.CancelAfter(maxMs);
+        token = limit.Token;
+        try
+        {
+            if (input.AgeMs > 150) { CountDropped(); Record(trigger, action.Waveform ?? "sequence", null, "dropped", profile); return; }
+            var steps = action.Sequence ?? new List<SequenceStep> { new() { Waveform = action.Waveform } };
+            foreach (var step in steps)
+            {
+                token.ThrowIfCancellationRequested();
+                if (!CanRun(config, context, epoch)) return;
+                if (step.DelayMs is int delay) { await Task.Delay(delay, token); continue; }
+                using var response = await _http.PostAsync("haptic/" + Uri.EscapeDataString(step.Waveform!), null, token);
+                if (response.StatusCode == HttpStatusCode.NotFound)
+                {
+                    lock (_gate) _missing.Add(step.Waveform!);
+                    AppLog.Write($"WARNING: waveform {step.Waveform} returned 404");
+                    Record(trigger, step.Waveform!, null, "error", profile); return;
+                }
+                response.EnsureSuccessStatusCode();
+                Record(trigger, step.Waveform!, input.AgeMs, "sent", profile);
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { CountDropped(); Record(trigger, "sequence", null, "dropped", profile); }
+        catch (Exception ex) { Volatile.Write(ref _connected, 0); Record(trigger, action.Waveform ?? "sequence", null, "error", profile); AppLog.Write("Haptic request failed", ex); }
+    }
+    private void Dispatch(TriggerEvent ev, AppConfig config, Profile profile, ForegroundContext context, long epoch, CancellationToken token)
+    {
+        var rule = Resolve(config, profile, ev.Type, ev.Input.Modifiers);
+        string waveform = rule?.Action.Waveform ?? (rule == null ? "—" : "sequence");
+        if (rule?.Enabled != true || !Enabled || config.FullscreenAutoDisable && context.Fullscreen || ev.Input.Timestamp < epoch || rule != null && !Available(rule.Action))
+        { Record(ev.Type.ToString(), waveform, null, "disabled", profile.Name); return; }
+        if (Volatile.Read(ref _connected) != 1) { Record(ev.Type.ToString(), waveform, null, "error", profile.Name); return; }
+        string key = profile.Name + "/" + rule!.Trigger.Key;
+        if (_last.TryGetValue(key, out long last) && Stopwatch.GetElapsedTime(last).TotalMilliseconds < rule.MinIntervalMs)
+        { Record(ev.Type.ToString(), waveform, null, "throttled", profile.Name); return; }
+        _last[key] = Stopwatch.GetTimestamp();
+        Start(key, rule.Action, ev.Type.ToString(), profile.Name, ev.Input, config, context, epoch, config.Default.SequenceMaxMs, token);
+    }
+    public async Task RunAsync(CancellationToken token)
+    {
+        using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(token);
+        token = lifetime.Token;
+        Task probe = ProbeLoop(token);
+        AppConfig? previous = null; ForegroundContext? oldContext = null; long oldEpoch = 0, contextSince = 0;
+        try
+        {
+            using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(5));
+            while (await timer.WaitForNextTickAsync(token))
+            {
+                foreach (var pair in _active.Where(p => p.Value.Task.IsCompleted).ToArray()) { pair.Value.Stop.Dispose(); _active.Remove(pair.Key); }
+                foreach (var job in _retired.Where(j => j.Task.IsCompleted).ToArray()) { job.Stop.Dispose(); _retired.Remove(job); }
+                var config = Volatile.Read(ref _config); var context = _foreground(); long epoch = Interlocked.Read(ref _enabledSince);
+                var profile = SelectProfile(config, context.ProcessName);
+                if (!ReferenceEquals(config, previous) || context != oldContext || epoch != oldEpoch)
+                {
+                    if (previous != null) contextSince = Stopwatch.GetTimestamp();
+                    CancelJobs(); _gestures.Reset(); _wheel.Reset(); _last.Clear();
+                    previous = config; oldContext = context; oldEpoch = epoch;
+                }
+                lock (_gate) { _profile = profile.Name; _process = context.ProcessName; _paused = config.FullscreenAutoDisable && context.Fullscreen; }
+                while (_overflow.Reader.TryRead(out var lost)) { _gestures.Reset(); _wheel.Reset(); Record(lost.Kind.ToString(), "—", null, "dropped", profile.Name); }
+                for (int i = 0; i < 32 && _reader.TryRead(out var input); i++)
+                {
+                    if (input.AgeMs > 150 || input.Timestamp < Math.Max(epoch, contextSince)) { CountDropped(); _gestures.Reset(); Record(input.Kind.ToString(), "—", null, "dropped", profile.Name); continue; }
+                    if (input.Kind is MouseEventKind.WheelUp or MouseEventKind.WheelDown && !_wheel.Tick(input.Timestamp, config.Default.Wheel))
+                    { Record(input.Kind.ToString(), "—", null, "throttled", profile.Name); continue; }
+                    foreach (var ev in _gestures.Process(input)) Dispatch(ev, config, profile, context, epoch, token);
+                }
+                long now = Stopwatch.GetTimestamp();
+                if (_gestures.Tick(now, config.Default.LongPressMs) is TriggerEvent longPress) Dispatch(longPress, config, profile, context, epoch, token);
+                if (_wheel.Stopped(now, config.Default.Wheel) && config.Default.Wheel.EndWaveform is string end)
+                {
+                    var action = new HapticAction { Waveform = end };
+                    if (Available(action) && CanRun(config, context, epoch)) Start("wheel-end", action, "WheelStop", profile.Name, new(MouseEventKind.WheelDown, now), config, context, epoch, config.Default.SequenceMaxMs, token);
+                }
+                if (_previews.Reader.TryRead(out var preview) && CanRun(config, context, epoch)) Start("preview", preview, "Preview", "Preview", new(MouseEventKind.LeftDown, now), config, context, epoch, config.Default.SequenceMaxMs, token);
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception ex) { AppLog.Write("Dispatcher failed", ex); }
+        finally
+        {
+            lifetime.Cancel();
+            CancelJobs();
+            foreach (var j in _retired) j.Stop.Cancel();
+            await Task.WhenAll(_active.Values.Concat(_retired).Select(j => j.Task));
+            foreach (var j in _active.Values.Concat(_retired)) j.Stop.Dispose();
+            await probe;
+        }
     }
 }

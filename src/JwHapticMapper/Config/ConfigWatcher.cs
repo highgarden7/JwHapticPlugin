@@ -20,7 +20,7 @@ public sealed class ConfigWatcher : IDisposable
                 if (_disposed) return;
                 try
                 {
-                    var config = JsonSerializer.Deserialize<AppConfig>(File.ReadAllText(Path.Combine(AppConfig.Folder, "config.json")), AppConfig.Options) ?? throw new JsonException("Empty configuration");
+                    var config = AppConfig.Read(AppConfig.Folder);
                     Validate(config);
                     reload(config);
                     AppLog.Write("Configuration reloaded");
@@ -35,11 +35,7 @@ public sealed class ConfigWatcher : IDisposable
     }
     public static void Validate(AppConfig config)
     {
-        if (config.Mappings == null) throw new JsonException("Mappings missing");
-        var seen = new System.Collections.Generic.HashSet<Input.MouseEventKind>();
-        foreach (var m in config.Mappings)
-            if (m == null || !Enum.IsDefined(m.Event) || !seen.Add(m.Event) || string.IsNullOrWhiteSpace(m.Waveform) || m.MinIntervalMs < 0)
-                throw new JsonException("Invalid or duplicate mapping");
+        config.Validate();
     }
     private void Changed(object sender, FileSystemEventArgs e) { lock (_gate) { if (!_disposed) _timer.Change(300, Timeout.Infinite); } }
     public void Dispose() { lock (_gate) { if (_disposed) return; _disposed = true; _watcher.Dispose(); _timer.Dispose(); } }

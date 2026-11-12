@@ -18,6 +18,9 @@ public sealed class MouseHook : IDisposable
     private uint _threadId;
     private nint _hook;
     private int _wheel;
+    private int _buttons;
+    private MouseData _current;
+    private ModifierKeys _modifiers;
     private int _callbackErrors;
     public MouseHook(ChannelWriter<MouseEvent> writer)
     {
@@ -57,9 +60,20 @@ public sealed class MouseHook : IDisposable
         {
             if (code >= 0)
             {
+                if (message == 0x0200 && _buttons == 0) return CallNextHookEx(0, code, message, data);
                 var input = Marshal.PtrToStructure<MouseData>(data);
                 if ((input.Flags & 1) == 0)
                 {
+                    _current = input;
+                    _modifiers = (GetAsyncKeyState(0x11) < 0 ? ModifierKeys.Ctrl : 0) | (GetAsyncKeyState(0x10) < 0 ? ModifierKeys.Shift : 0) | (GetAsyncKeyState(0x12) < 0 ? ModifierKeys.Alt : 0);
+                    switch (message)
+                    {
+                        case 0x0201: _buttons |= 1; break; case 0x0202: _buttons &= ~1; break;
+                        case 0x0204: _buttons |= 2; break; case 0x0205: _buttons &= ~2; break;
+                        case 0x0207: _buttons |= 4; break; case 0x0208: _buttons &= ~4; break;
+                        case 0x020B: _buttons |= (input.MouseDataValue >> 16) == 1 ? 8 : 16; break;
+                        case 0x020C: _buttons &= ~((input.MouseDataValue >> 16) == 1 ? 8 : 16); break;
+                    }
                     long timestamp = Stopwatch.GetTimestamp();
                     if (message == 0x020A)
                     {
@@ -74,6 +88,9 @@ public sealed class MouseHook : IDisposable
                             0x0201 => MouseEventKind.LeftDown, 0x0202 => MouseEventKind.LeftUp,
                             0x0204 => MouseEventKind.RightDown, 0x0205 => MouseEventKind.RightUp,
                             0x0207 => MouseEventKind.MiddleDown,
+                            0x0200 => MouseEventKind.Move, 0x0208 => MouseEventKind.MiddleUp,
+                            0x020C when (input.MouseDataValue >> 16) == 1 => MouseEventKind.X1Up,
+                            0x020C when (input.MouseDataValue >> 16) == 2 => MouseEventKind.X2Up,
                             0x020B when (input.MouseDataValue >> 16) == 1 => MouseEventKind.X1Down,
                             0x020B when (input.MouseDataValue >> 16) == 2 => MouseEventKind.X2Down,
                             _ => null
@@ -86,7 +103,8 @@ public sealed class MouseHook : IDisposable
         catch { Interlocked.Increment(ref _callbackErrors); }
         return CallNextHookEx(0, code, message, data);
     }
-    private void Emit(MouseEventKind kind, long timestamp) => _writer.TryWrite(new(kind, timestamp));
+    private void Emit(MouseEventKind kind, long timestamp) => _writer.TryWrite(new(kind, timestamp, _current.Point.X, _current.Point.Y, _modifiers));
+    [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);
     public int TakeCallbackErrors() => Interlocked.Exchange(ref _callbackErrors, 0);
     public void Dispose()
     {

@@ -1,59 +1,164 @@
 {
+  "version": 2,
   "enabled": true,
-  "mappings": [
+  "profiles": [
     {
-      "event": "LeftDown",
-      "waveform": "subtle_collision",
-      "enabled": true,
-      "minIntervalMs": 30
-    },
-    {
-      "event": "LeftUp",
-      "waveform": "subtle_collision",
-      "enabled": true,
-      "minIntervalMs": 30
-    },
-    {
-      "event": "RightDown",
-      "waveform": "damp_collision",
-      "enabled": true,
-      "minIntervalMs": 30
-    },
-    {
-      "event": "RightUp",
-      "waveform": "subtle_collision",
-      "enabled": false,
-      "minIntervalMs": 30
-    },
-    {
-      "event": "MiddleDown",
-      "waveform": "subtle_collision",
-      "enabled": false,
-      "minIntervalMs": 30
-    },
-    {
-      "event": "WheelUp",
-      "waveform": "subtle_collision",
-      "enabled": true,
-      "minIntervalMs": 30
-    },
-    {
-      "event": "WheelDown",
-      "waveform": "subtle_collision",
-      "enabled": true,
-      "minIntervalMs": 30
-    },
-    {
-      "event": "X1Down",
-      "waveform": "subtle_collision",
-      "enabled": false,
-      "minIntervalMs": 30
-    },
-    {
-      "event": "X2Down",
-      "waveform": "subtle_collision",
-      "enabled": false,
-      "minIntervalMs": 30
+      "name": "Default",
+      "match": null,
+      "inheritDefault": true,
+      "rules": [
+        {
+          "trigger": {
+            "type": "LeftDown",
+            "modifiers": []
+          },
+          "action": {
+            "waveform": "subtle_collision"
+          },
+          "enabled": true,
+          "minIntervalMs": 30
+        },
+        {
+          "trigger": {
+            "type": "LeftUp",
+            "modifiers": []
+          },
+          "action": {
+            "waveform": "subtle_collision"
+          },
+          "enabled": true,
+          "minIntervalMs": 30
+        },
+        {
+          "trigger": {
+            "type": "RightDown",
+            "modifiers": []
+          },
+          "action": {
+            "waveform": "damp_collision"
+          },
+          "enabled": true,
+          "minIntervalMs": 30
+        },
+        {
+          "trigger": {
+            "type": "RightUp",
+            "modifiers": []
+          },
+          "action": {
+            "waveform": "subtle_collision"
+          },
+          "enabled": false,
+          "minIntervalMs": 30
+        },
+        {
+          "trigger": {
+            "type": "MiddleDown",
+            "modifiers": []
+          },
+          "action": {
+            "waveform": "subtle_collision"
+          },
+          "enabled": false,
+          "minIntervalMs": 30
+        },
+        {
+          "trigger": {
+            "type": "WheelUp",
+            "modifiers": []
+          },
+          "action": {
+            "waveform": "subtle_collision"
+          },
+          "enabled": true,
+          "minIntervalMs": 30
+        },
+        {
+          "trigger": {
+            "type": "WheelDown",
+            "modifiers": []
+          },
+          "action": {
+            "waveform": "subtle_collision"
+          },
+          "enabled": true,
+          "minIntervalMs": 30
+        },
+        {
+          "trigger": {
+            "type": "X1Down",
+            "modifiers": []
+          },
+          "action": {
+            "waveform": "subtle_collision"
+          },
+          "enabled": false,
+          "minIntervalMs": 30
+        },
+        {
+          "trigger": {
+            "type": "X2Down",
+            "modifiers": []
+          },
+          "action": {
+            "waveform": "subtle_collision"
+          },
+          "enabled": false,
+          "minIntervalMs": 30
+        },
+        {
+          "trigger": {
+            "type": "DoubleClick",
+            "modifiers": []
+          },
+          "action": {
+            "waveform": "subtle_collision"
+          },
+          "enabled": false,
+          "minIntervalMs": 30
+        },
+        {
+          "trigger": {
+            "type": "LongPress",
+            "modifiers": []
+          },
+          "action": {
+            "waveform": "subtle_collision"
+          },
+          "enabled": false,
+          "minIntervalMs": 30
+        },
+        {
+          "trigger": {
+            "type": "DragStart",
+            "modifiers": []
+          },
+          "action": {
+            "waveform": "subtle_collision"
+          },
+          "enabled": false,
+          "minIntervalMs": 30
+        },
+        {
+          "trigger": {
+            "type": "DragEnd",
+            "modifiers": []
+          },
+          "action": {
+            "waveform": "subtle_collision"
+          },
+          "enabled": false,
+          "minIntervalMs": 30
+        }
+      ],
+      "wheel": {
+        "windowMs": 200,
+        "slowTicks": 4,
+        "stopMs": 150
+      },
+      "longPressMs": 500,
+      "sequenceMaxMs": 1500
     }
-  ]
+  ],
+  "fullscreenAutoDisable": true
 }

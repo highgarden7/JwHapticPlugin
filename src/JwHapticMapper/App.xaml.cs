@@ -1,5 +1,6 @@
 using System;
 using System.Net.Http;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Channels;
 using System.Threading.Tasks;
@@ -29,6 +30,7 @@ public partial class App : Application
     private DispatcherTimer? _timer;
     private bool _exiting;
     private ConfigWatcher? _watcher;
+    private ForegroundMonitor? _foreground;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
@@ -43,12 +45,18 @@ public partial class App : Application
             _config = AppConfig.Load();
             var channel = Channel.CreateBounded<MouseEvent>(new BoundedChannelOptions(32)
             { SingleReader = true, SingleWriter = true, FullMode = BoundedChannelFullMode.DropOldest, AllowSynchronousContinuations = false }, _ => _dispatcher?.Dropped(_));
-            _dispatcher = new HapticDispatcher(_http, _config, channel.Reader);
+            _foreground = new ForegroundMonitor();
+            _dispatcher = new HapticDispatcher(_http, _config, channel.Reader, () => _foreground.Current, ForegroundMonitor.CreateGestures());
             _hook = new MouseHook(channel.Writer);
             await _hook.StartAsync();
             _worker = Task.Run(() => _dispatcher.RunAsync(_stop.Token));
             _window = new StatusWindow(_dispatcher, SetEnabled);
-            _watcher = new ConfigWatcher(config => Dispatcher.InvokeAsync(() => { _config = config; _dispatcher.Apply(config); _window.Reload(); if (_toggle != null) _toggle.Checked = config.Enabled; }));
+            _watcher = new ConfigWatcher(config => Dispatcher.InvokeAsync(() =>
+            {
+                if (_exiting) return;
+                if (JsonSerializer.Serialize(_dispatcher.ConfigSnapshot(), AppConfig.Options) == JsonSerializer.Serialize(config, AppConfig.Options) && _dispatcher.Enabled == config.Enabled) return;
+                _config = config; _dispatcher.Apply(config); _window.Reload(); if (_toggle != null) _toggle.Checked = config.Enabled;
+            }));
             var menu = new Forms.ContextMenuStrip();
             menu.Items.Add("상태 창 열기", null, (_, _) => OpenWindow());
             _toggle = new Forms.ToolStripMenuItem("햅틱 켜기·끄기") { Checked = _dispatcher.Enabled };
@@ -77,6 +85,7 @@ public partial class App : Application
         _dispatcher.SetEnabled(enabled);
         _config = _dispatcher.ConfigSnapshot();
         _config.Enabled = enabled;
+        _dispatcher.Apply(_config);
         if (_toggle != null) _toggle.Checked = enabled;
         try { _config.Save(); } catch (Exception ex) { AppLog.Write("Config save failed", ex); }
         _window?.Refresh();
@@ -90,12 +99,15 @@ public partial class App : Application
         _hook?.Dispose();
         _stop.Cancel();
         if (_worker != null) await _worker;
+        _foreground?.Dispose();
+        _foreground = null;
         Shutdown();
     }
     protected override void OnExit(ExitEventArgs e)
     {
         _timer?.Stop();
         _watcher?.Dispose();
+        _foreground?.Dispose();
         _hook?.Dispose();
         _stop.Cancel();
         _tray?.Dispose();
