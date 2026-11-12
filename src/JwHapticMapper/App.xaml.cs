@@ -31,6 +31,8 @@ public partial class App : Application
     private bool _exiting;
     private ConfigWatcher? _watcher;
     private ForegroundMonitor? _foreground;
+    private TrayIcons? _icons;
+    private string _trayState = "";
 
     protected override async void OnStartup(StartupEventArgs e)
     {
@@ -42,6 +44,8 @@ public partial class App : Application
         TaskScheduler.UnobservedTaskException += (_, args) => { AppLog.Write("Unobserved task exception", args.Exception); args.SetObserved(); };
         try
         {
+            Wpf.Ui.Appearance.ApplicationThemeManager.Apply(Wpf.Ui.Appearance.ApplicationTheme.Dark, Wpf.Ui.Controls.WindowBackdropType.Mica);
+            Wpf.Ui.Appearance.ApplicationAccentColorManager.Apply((System.Windows.Media.Color)FindResource("AccentColor"), Wpf.Ui.Appearance.ApplicationTheme.Dark, false, false);
             _config = AppConfig.Load();
             var channel = Channel.CreateBounded<MouseEvent>(new BoundedChannelOptions(32)
             { SingleReader = true, SingleWriter = true, FullMode = BoundedChannelFullMode.DropOldest, AllowSynchronousContinuations = false }, _ => _dispatcher?.Dropped(_));
@@ -50,7 +54,7 @@ public partial class App : Application
             _hook = new MouseHook(channel.Writer);
             await _hook.StartAsync();
             _worker = Task.Run(() => _dispatcher.RunAsync(_stop.Token));
-            _window = new StatusWindow(_dispatcher, SetEnabled);
+            _window = new StatusWindow(_dispatcher, SetEnabled, CheckConnectionAsync);
             _watcher = new ConfigWatcher(config => Dispatcher.InvokeAsync(() =>
             {
                 if (_exiting) return;
@@ -63,12 +67,15 @@ public partial class App : Application
             _toggle.Click += (_, _) => SetEnabled(!_dispatcher.Enabled);
             menu.Items.Add(_toggle);
             menu.Items.Add("종료", null, async (_, _) => await ExitAsync());
-            _tray = new Forms.NotifyIcon { Icon = System.Drawing.SystemIcons.Application, Text = "JwHapticMapper", ContextMenuStrip = menu, Visible = true };
+            _icons = new TrayIcons();
+            _tray = new Forms.NotifyIcon { Icon = _icons.Disconnected, Text = "JwHapticMapper", ContextMenuStrip = menu, Visible = true };
             _tray.DoubleClick += (_, _) => OpenWindow();
             _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
             _timer.Tick += (_, _) =>
             {
                 _window.Refresh();
+                var state = !_dispatcher.Enabled ? "꺼짐" : _dispatcher.Snapshot().Connection == "connected" ? "연결됨" : "끊김";
+                if (_trayState != state) { _trayState = state; _tray.Icon = state == "꺼짐" ? _icons.Disabled : state == "연결됨" ? _icons.Connected : _icons.Disconnected; _tray.Text = "JwHapticMapper · " + state; }
                 int errors = _hook.TakeCallbackErrors();
                 if (errors > 0) AppLog.Write($"Mouse callback exceptions: {errors}");
             };
@@ -79,6 +86,11 @@ public partial class App : Application
         catch (Exception ex) { AppLog.Write("Startup failed", ex); MessageBox.Show(ex.Message, "JwHapticMapper 시작 실패"); await ExitAsync(); }
     }
     private void OpenWindow() { _window?.Show(); if (_window != null) { _window.WindowState = WindowState.Normal; _window.Activate(); } }
+    private async Task<bool> CheckConnectionAsync()
+    {
+        try { using var response = await _http.GetAsync("health", _stop.Token); response.EnsureSuccessStatusCode(); using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(_stop.Token)); return json.RootElement.GetProperty("ok").GetBoolean(); }
+        catch (Exception ex) { AppLog.Write("Manual connection check failed", ex); return false; }
+    }
     private void SetEnabled(bool enabled)
     {
         if (_dispatcher == null || _config == null) return;
@@ -111,6 +123,7 @@ public partial class App : Application
         _hook?.Dispose();
         _stop.Cancel();
         _tray?.Dispose();
+        _icons?.Dispose();
         _tray?.ContextMenuStrip?.Dispose();
         _http.Dispose();
         _stop.Dispose();

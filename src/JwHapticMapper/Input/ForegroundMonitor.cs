@@ -32,7 +32,7 @@ public sealed class ForegroundMonitor : IDisposable
                     if (Interlocked.Exchange(ref _dirty, 0) != 0 || ++ticks >= 3)
                     {
                         ticks = 0;
-                        try { Volatile.Write(ref _current, Inspect()); }
+                        try { var context = Inspect(); if (context != null) Volatile.Write(ref _current, context); }
                         catch (Exception ex) { AppLog.Write("Foreground inspection failed", ex); Volatile.Write(ref _current, new("", false)); }
                     }
                     await Task.Delay(50, _stop.Token);
@@ -42,11 +42,12 @@ public sealed class ForegroundMonitor : IDisposable
             catch (Exception ex) { AppLog.Write("Foreground worker failed", ex); }
         });
     }
-    private static ForegroundContext Inspect()
+    private static ForegroundContext? Inspect()
     {
         nint window = GetForegroundWindow();
         if (window == 0) return new("", false);
         GetWindowThreadProcessId(window, out uint pid);
+        if (pid == Environment.ProcessId) return null; // Keep the last external app/profile while the mapper is foreground.
         using var process = Process.GetProcessById((int)pid);
         string name = process.ProcessName + ".exe";
         bool full = false;

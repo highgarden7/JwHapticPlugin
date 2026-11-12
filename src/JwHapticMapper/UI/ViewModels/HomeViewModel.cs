@@ -1,0 +1,57 @@
+using System;
+using System.Linq;
+using System.Windows.Media;
+using JwHapticMapper.Haptics;
+using JwHapticMapper.Config;
+namespace JwHapticMapper.UI.ViewModels;
+
+public sealed record LatencyBar(double Height, double Value);
+public sealed class HomeViewModel : ObservableObject
+{
+    private readonly Action<bool> _toggle;
+    private bool _sync, _enabled;
+    public EditorWorkspace Editor { get; }
+    public bool Enabled { get => _enabled; set { if (Set(ref _enabled, value) && !_sync) _toggle(value); } }
+    public string Connection { get; private set; } = "연결 확인 중";
+    public string Profile { get; private set; } = "Default";
+    public string Process { get; private set; } = "외부 앱을 기다리는 중";
+    public string Inheritance { get; private set; } = "기본 규칙";
+    public string Average { get; private set; } = "0.0";
+    public string Details { get; private set; } = "";
+    public string Responses { get; private set; } = "최근 응답 0개";
+    public string Dropped { get; private set; } = "폐기 0건";
+    public bool Connected { get; private set; }
+    public EventRow[] Recent { get; private set; } = Array.Empty<EventRow>();
+    public LatencyBar[] Bars { get; private set; } = Array.Empty<LatencyBar>();
+    public bool Empty => Recent.Length == 0;
+    public string[] QuickWaveforms { get; } = { "subtle_collision", "damp_collision", "damp_state_change", "completed" };
+    public AsyncCommand PreviewCommand { get; }
+    public RelayCommand WaveformsCommand { get; }
+    public HomeViewModel(EditorWorkspace editor, Action<bool> toggle, Action waveforms)
+    { Editor = editor; _toggle = toggle; PreviewCommand = new(async name => await editor.Preview(new() { Waveform = (string)name! }), editor.Error); WaveformsCommand = new(waveforms); }
+    public void Update(StatusSnapshot snapshot, bool enabled, AppConfig config)
+    {
+        _sync = true; Enabled = enabled; _sync = false;
+        Connected = snapshot.Connection == "connected"; Connection = Connected ? "연결됨" : "끊김";
+        if (snapshot.Paused) Connection += " · 전체화면 일시 정지";
+        Profile = snapshot.Profile; Process = string.IsNullOrEmpty(snapshot.Process) ? "외부 앱을 기다리는 중" : snapshot.Process;
+        var profile = config.Profiles.FirstOrDefault(p => p.Name == snapshot.Profile);
+        Inheritance = profile?.Match == null ? "기본 규칙" : profile.InheritDefault ? "Default 규칙 상속" : "독립 규칙";
+        Average = snapshot.Average.ToString("F1"); Details = $"최대 {snapshot.Maximum:F1} ms · 최근 {snapshot.Samples}개"; Responses = $"최근 응답 {snapshot.Samples}개"; Dropped = $"폐기 {snapshot.Dropped}건";
+        Recent = snapshot.Recent.Where(r => r.Result == "sent").Take(6).Select(r => new EventRow(r)).ToArray();
+        Bars = snapshot.Recent.Where(r => r.LatencyMs.HasValue).Take(20).Reverse().Select(r => new LatencyBar(Math.Clamp(r.LatencyMs!.Value / 60.0 * 40, 3, 40), r.LatencyMs.Value)).ToArray();
+        foreach (string property in new[] { nameof(Connected), nameof(Connection), nameof(Profile), nameof(Process), nameof(Inheritance), nameof(Average), nameof(Details), nameof(Responses), nameof(Dropped), nameof(Recent), nameof(Empty), nameof(Bars) }) Raise(property);
+    }
+}
+public sealed class EventRow
+{
+    public EventResult Source { get; }
+    public EventRow(EventResult source) => Source = source;
+    public string Input => InputLabels.Name(Source.Event);
+    public string Profile => Source.Profile;
+    public string Waveform => Source.Waveform;
+    public string Latency => Source.LatencyMs is double ms ? $"{ms:F1} ms" : "—";
+    public string Result => Source.Result;
+    public Wpf.Ui.Controls.SymbolRegular Icon => Enum.TryParse<TriggerType>(Source.Event, out var t) ? InputLabels.Icon(t) : Wpf.Ui.Controls.SymbolRegular.Play24;
+    public string ColorResource => Result switch { "sent" => "ConnectedBrush", "throttled" => "WarningBrush", "error" => "ErrorBrush", "dropped" => "WarningBrush", _ => "SecondaryBrush" };
+}
