@@ -1,0 +1,104 @@
+using System;
+using System.Net.Http;
+using System.Threading;
+using System.Threading.Channels;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Threading;
+using JwHapticMapper.Config;
+using JwHapticMapper.Haptics;
+using JwHapticMapper.Input;
+using JwHapticMapper.UI;
+using Forms = System.Windows.Forms;
+
+namespace JwHapticMapper;
+
+public partial class App : Application
+{
+    private Mutex? _mutex;
+    private bool _ownsMutex;
+    private readonly CancellationTokenSource _stop = new();
+    private readonly HttpClient _http = new() { BaseAddress = new Uri("http://127.0.0.1:47800/"), Timeout = TimeSpan.FromMilliseconds(500) };
+    private MouseHook? _hook;
+    private HapticDispatcher? _dispatcher;
+    private AppConfig? _config;
+    private Task? _worker;
+    private Forms.NotifyIcon? _tray;
+    private Forms.ToolStripMenuItem? _toggle;
+    private StatusWindow? _window;
+    private DispatcherTimer? _timer;
+    private bool _exiting;
+
+    protected override async void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+        _mutex = new Mutex(true, @"Local\JwHapticMapper", out _ownsMutex);
+        if (!_ownsMutex) { Shutdown(); return; }
+        DispatcherUnhandledException += (_, args) => { AppLog.Write("UI exception", args.Exception); args.Handled = true; _ = ExitAsync(); };
+        AppDomain.CurrentDomain.UnhandledException += (_, args) => AppLog.Write("Unhandled exception", args.ExceptionObject as Exception);
+        TaskScheduler.UnobservedTaskException += (_, args) => { AppLog.Write("Unobserved task exception", args.Exception); args.SetObserved(); };
+        try
+        {
+            _config = AppConfig.Load();
+            var channel = Channel.CreateBounded<MouseEvent>(new BoundedChannelOptions(32)
+            { SingleReader = true, SingleWriter = true, FullMode = BoundedChannelFullMode.DropOldest, AllowSynchronousContinuations = false }, _ => _dispatcher?.CountDropped());
+            _dispatcher = new HapticDispatcher(_http, _config, channel.Reader);
+            _hook = new MouseHook(channel.Writer);
+            await _hook.StartAsync();
+            _worker = Task.Run(() => _dispatcher.RunAsync(_stop.Token));
+            _window = new StatusWindow(_dispatcher, SetEnabled);
+            var menu = new Forms.ContextMenuStrip();
+            menu.Items.Add("상태 창 열기", null, (_, _) => OpenWindow());
+            _toggle = new Forms.ToolStripMenuItem("햅틱 켜기·끄기") { Checked = _dispatcher.Enabled };
+            _toggle.Click += (_, _) => SetEnabled(!_dispatcher.Enabled);
+            menu.Items.Add(_toggle);
+            menu.Items.Add("종료", null, async (_, _) => await ExitAsync());
+            _tray = new Forms.NotifyIcon { Icon = System.Drawing.SystemIcons.Application, Text = "JwHapticMapper", ContextMenuStrip = menu, Visible = true };
+            _tray.DoubleClick += (_, _) => OpenWindow();
+            _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+            _timer.Tick += (_, _) =>
+            {
+                _window.Refresh();
+                int errors = _hook.TakeCallbackErrors();
+                if (errors > 0) AppLog.Write($"Mouse callback exceptions: {errors}");
+            };
+            _timer.Start();
+            OpenWindow();
+            AppLog.Write("Application started; mouse hook installed");
+        }
+        catch (Exception ex) { AppLog.Write("Startup failed", ex); MessageBox.Show(ex.Message, "JwHapticMapper 시작 실패"); await ExitAsync(); }
+    }
+    private void OpenWindow() { _window?.Show(); if (_window != null) { _window.WindowState = WindowState.Normal; _window.Activate(); } }
+    private void SetEnabled(bool enabled)
+    {
+        if (_dispatcher == null || _config == null) return;
+        _dispatcher.SetEnabled(enabled);
+        _config.Enabled = enabled;
+        if (_toggle != null) _toggle.Checked = enabled;
+        try { _config.Save(); } catch (Exception ex) { AppLog.Write("Config save failed", ex); }
+        _window?.Refresh();
+    }
+    private async Task ExitAsync()
+    {
+        if (_exiting) return;
+        _exiting = true;
+        _timer?.Stop();
+        _hook?.Dispose();
+        _stop.Cancel();
+        if (_worker != null) await _worker;
+        Shutdown();
+    }
+    protected override void OnExit(ExitEventArgs e)
+    {
+        _timer?.Stop();
+        _hook?.Dispose();
+        _stop.Cancel();
+        _tray?.Dispose();
+        _tray?.ContextMenuStrip?.Dispose();
+        _http.Dispose();
+        _stop.Dispose();
+        if (_ownsMutex) { AppLog.Write("Application stopped; mouse hook released"); _mutex?.ReleaseMutex(); }
+        _mutex?.Dispose();
+        base.OnExit(e);
+    }
+}

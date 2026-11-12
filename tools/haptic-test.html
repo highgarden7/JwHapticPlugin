@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JwHaptic 웨이브폼 테스트</title>
+<!--
+  JwHaptic 로컬 테스트 페이지. 이 파일을 브라우저로 그냥 열면 됩니다 (더블클릭).
+
+  버튼은 GET http://127.0.0.1:47800/haptic/{name} 을 호출합니다. 응답을 읽을 필요가 없어서
+  no-cors 로 보내기 때문에 플러그인에 CORS 헤더를 추가하지 않아도 동작합니다. 대신 응답
+  본문/상태코드는 브라우저가 가려버리므로(opaque) 이 페이지는 "보냈다"까지만 알 수 있고,
+  성공 판정은 실제 진동으로 하시면 됩니다.
+
+  웨이브폼 목록은 src/Haptics/HapticWaveforms.cs 와 같아야 합니다.
+-->
+<style>
+  :root {
+    --bg: #14161a;
+    --panel: #1c1f26;
+    --panel-2: #23272f;
+    --line: #2e333d;
+    --text: #e8eaed;
+    --muted: #9aa2af;
+    --accent: #5b9dff;
+    --ok: #3ecf8e;
+    --bad: #ff6b6b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px 20px 48px;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.5 "Segoe UI", system-ui, sans-serif;
+  }
+  .wrap { max-width: 900px; margin: 0 auto; }
+  header {
+    display: flex; flex-wrap: wrap; gap: 12px;
+    align-items: baseline; justify-content: space-between;
+    padding-bottom: 14px; border-bottom: 1px solid var(--line); margin-bottom: 22px;
+  }
+  h1 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.01em; }
+  .base { font: 13px ui-monospace, Consolas, monospace; color: var(--muted); }
+  .status {
+    display: inline-flex; align-items: center; gap: 7px;
+    font-size: 13px; padding: 4px 11px; border-radius: 999px;
+    background: var(--panel-2); border: 1px solid var(--line); color: var(--muted);
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .status.up .dot { background: var(--ok); }
+  .status.up { color: var(--ok); }
+  .status.down .dot { background: var(--bad); }
+  .status.down { color: var(--bad); }
+
+  h2 {
+    margin: 26px 0 10px; font-size: 12px; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted);
+  }
+  .grid {
+    display: grid; gap: 10px;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  }
+  button.wf {
+    display: block; width: 100%; text-align: left; cursor: pointer;
+    padding: 13px 15px; border-radius: 9px;
+    background: var(--panel); border: 1px solid var(--line); color: var(--text);
+    transition: background .12s, border-color .12s, transform .06s;
+  }
+  button.wf:hover { background: var(--panel-2); border-color: #3c424d; }
+  button.wf:active { transform: scale(.985); }
+  button.wf .name { display: block; font-size: 15px; font-weight: 600; }
+  button.wf .id {
+    display: block; margin-top: 3px;
+    font: 12px ui-monospace, Consolas, monospace; color: var(--muted);
+  }
+  button.wf.fired { border-color: var(--accent); background: #1e2a3d; }
+  button.wf.failed { border-color: var(--bad); background: #2d1e21; }
+
+  .tools {
+    margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--line);
+    display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+  }
+  .btn {
+    cursor: pointer; padding: 9px 15px; border-radius: 8px; font-size: 14px;
+    background: var(--panel-2); border: 1px solid var(--line); color: var(--text);
+  }
+  .btn:hover { border-color: #3c424d; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #0b1220; font-weight: 600; }
+  input[type=text] {
+    padding: 9px 12px; border-radius: 8px; min-width: 210px;
+    background: var(--panel); border: 1px solid var(--line); color: var(--text);
+    font: 13px ui-monospace, Consolas, monospace;
+  }
+  input[type=text]:focus { outline: none; border-color: var(--accent); }
+
+  .log {
+    margin-top: 22px; padding: 14px 16px; border-radius: 9px;
+    background: var(--panel); border: 1px solid var(--line);
+    font: 12.5px ui-monospace, Consolas, monospace; color: var(--muted);
+    max-height: 230px; overflow-y: auto;
+  }
+  .log div { padding: 2px 0; }
+  .log .t { color: #6b7480; }
+  .log .n { color: var(--text); }
+  .log .x { color: var(--bad); }
+  .hint { margin-top: 22px; color: var(--muted); font-size: 13px; }
+  .hint code {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 5px; padding: 1px 6px;
+    font: 12.5px ui-monospace, Consolas, monospace; color: var(--text);
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div>
+      <h1>JwHaptic 웨이브폼 테스트</h1>
+      <div class="base" id="base"></div>
+    </div>
+    <div class="status" id="status"><span class="dot"></span><span id="statusText">확인 중…</span></div>
+  </header>
+
+  <div id="groups"></div>
+
+  <div class="tools">
+    <button class="btn primary" id="playAll">전체 순서대로 (1.2초 간격)</button>
+    <button class="btn" id="stopAll" disabled>정지</button>
+    <input type="text" id="custom" placeholder="직접 입력: ringing" spellcheck="false">
+    <button class="btn" id="sendCustom">전송</button>
+    <button class="btn" id="recheck">연결 재확인</button>
+  </div>
+
+  <div class="log" id="log"><div>준비됨. 버튼을 누르면 해당 웨이브폼이 전송됩니다.</div></div>
+
+  <p class="hint">
+    진동이 안 느껴지는데 로그에 전송으로 찍히면 HTTP는 정상입니다 — Plugin Service /
+    Options+ 쪽을 확인하세요. 브라우저가 로컬 요청을 막아 전부 실패로 찍히면
+    <code>curl.exe http://127.0.0.1:47800/haptic/ringing</code> 로 대체하세요.
+  </p>
+
+</div>
+
+<script>
+const BASE = "http://127.0.0.1:47800";
+
+// src/Haptics/HapticWaveforms.cs 와 동일한 목록 / 순서.
+const GROUPS = [
+  { label: "State Change", items: [
+    ["sharp_state_change", "Sharp State Change"],
+    ["damp_state_change",  "Damp State Change"],
+  ]},
+  { label: "Collision", items: [
+    ["sharp_collision",  "Sharp Collision"],
+    ["damp_collision",   "Damp Collision"],
+    ["subtle_collision", "Subtle Collision"],
+  ]},
+  { label: "Alert", items: [
+    ["happy_alert", "Happy Alert"],
+    ["angry_alert", "Angry Alert"],
+    ["completed",   "Completed"],
+  ]},
+  { label: "Special", items: [
+    ["square",   "Square"],
+    ["wave",     "Wave"],
+    ["firework", "Firework"],
+    ["mad",      "Mad"],
+    ["knock",    "Knock"],
+    ["jingle",   "Jingle"],
+    ["ringing",  "Ringing"],
+  ]},
+];
+
+const ALL = GROUPS.flatMap(g => g.items.map(i => i[0]));
+
+document.getElementById("base").textContent = BASE + "  ·  웨이브폼 " + ALL.length + "개";
+
+const logEl = document.getElementById("log");
+function log(name, failed) {
+  const now = new Date();
+  const t = now.toTimeString().slice(0, 8) + "." + String(now.getMilliseconds()).padStart(3, "0");
+  const row = document.createElement("div");
+  row.innerHTML = '<span class="t">' + t + '</span>  ' +
+    (failed ? '<span class="x">실패  ' + name + '</span>' : '<span class="n">전송  ' + name + '</span>');
+  logEl.prepend(row);
+  while (logEl.children.length > 40) logEl.lastChild.remove();
+}
+
+// 응답을 읽을 필요가 없으므로 no-cors. 요청 자체는 그대로 전달된다.
+async function fire(name, btn) {
+  try {
+    await fetch(BASE + "/haptic/" + encodeURIComponent(name), { mode: "no-cors", cache: "no-store" });
+    log(name, false);
+    setStatus(true);
+    if (btn) flash(btn, "fired");
+    return true;
+  } catch (err) {
+    log(name + "  (" + err.message + ")", true);
+    setStatus(false);
+    if (btn) flash(btn, "failed");
+    return false;
+  }
+}
+
+function flash(btn, cls) {
+  btn.classList.add(cls);
+  setTimeout(() => btn.classList.remove(cls), 320);
+}
+
+const statusEl = document.getElementById("status");
+const statusText = document.getElementById("statusText");
+function setStatus(up) {
+  statusEl.className = "status " + (up ? "up" : "down");
+  statusText.textContent = up ? "서버 응답 중" : "서버 응답 없음";
+}
+
+async function checkHealth() {
+  try {
+    await fetch(BASE + "/health", { mode: "no-cors", cache: "no-store" });
+    setStatus(true);
+  } catch (err) {
+    setStatus(false);
+  }
+}
+
+// 버튼 렌더링
+const groupsEl = document.getElementById("groups");
+for (const g of GROUPS) {
+  const h = document.createElement("h2");
+  h.textContent = g.label;
+  groupsEl.append(h);
+
+  const grid = document.createElement("div");
+  grid.className = "grid";
+  for (const [id, display] of g.items) {
+    const b = document.createElement("button");
+    b.className = "wf";
+    b.innerHTML = '<span class="name"></span><span class="id"></span>';
+    b.querySelector(".name").textContent = display;
+    b.querySelector(".id").textContent = id;
+    b.addEventListener("click", () => fire(id, b));
+    grid.append(b);
+  }
+  groupsEl.append(grid);
+}
+
+// 전체 순서대로 재생
+let running = false;
+const playAllBtn = document.getElementById("playAll");
+const stopAllBtn = document.getElementById("stopAll");
+
+playAllBtn.addEventListener("click", async () => {
+  if (running) return;
+  running = true;
+  playAllBtn.disabled = true;
+  stopAllBtn.disabled = false;
+  for (const name of ALL) {
+    if (!running) break;
+    await fire(name, null);
+    await new Promise(r => setTimeout(r, 1200));
+  }
+  running = false;
+  playAllBtn.disabled = false;
+  stopAllBtn.disabled = true;
+});
+
+stopAllBtn.addEventListener("click", () => { running = false; });
+
+const customEl = document.getElementById("custom");
+function sendCustom() {
+  const name = customEl.value.trim();
+  if (name) fire(name, null);
+}
+document.getElementById("sendCustom").addEventListener("click", sendCustom);
+customEl.addEventListener("keydown", e => { if (e.key === "Enter") sendCustom(); });
+
+document.getElementById("recheck").addEventListener("click", checkHealth);
+
+checkHealth();
+setInterval(checkHealth, 15000);
+</script>
+</body>
+</html>

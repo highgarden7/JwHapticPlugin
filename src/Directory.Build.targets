@@ -1,0 +1,8 @@
+<Project>
+  <!-- The sibling mapper application must not enter the plugin's default globs. -->
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'JwHapticPlugin'">
+    <Compile Remove="JwHapticMapper\**\*" />
+    <EmbeddedResource Remove="JwHapticMapper\**\*" />
+    <None Remove="JwHapticMapper\**\*" />
+  </ItemGroup>
+</Project>

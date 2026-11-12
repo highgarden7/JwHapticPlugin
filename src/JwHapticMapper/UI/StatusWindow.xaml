@@ -1,0 +1,16 @@
+<Window x:Class="JwHapticMapper.UI.StatusWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="JwHapticMapper — 상태" Width="790" Height="740" MinWidth="650" MinHeight="620" Background="#F4F6F8">
+  <Grid Margin="22">
+    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+    <DockPanel><TextBlock Text="JwHapticMapper" FontSize="25" FontWeight="SemiBold"/><CheckBox x:Name="EnabledBox" Content="햅틱 켜기" VerticalAlignment="Center" HorizontalAlignment="Right" Click="Toggle_Click"/></DockPanel>
+    <TextBlock x:Name="ConnectionText" Grid.Row="1" Margin="0,12,0,6" FontSize="16"/>
+    <StackPanel Grid.Row="2" Margin="0,0,0,8"><TextBlock x:Name="StatsText"/><TextBlock Text="최근 이벤트 10개" FontWeight="SemiBold" Margin="0,16,0,0"/></StackPanel>
+    <DataGrid x:Name="RecentGrid" Grid.Row="3" IsReadOnly="True" AutoGenerateColumns="False" CanUserAddRows="False" HeadersVisibility="Column">
+      <DataGrid.Columns><DataGridTextColumn Header="이벤트" Binding="{Binding Event}" Width="*"/><DataGridTextColumn Header="웨이브폼" Binding="{Binding Waveform}" Width="*"/><DataGridTextColumn Header="지연 ms" Binding="{Binding LatencyMs, StringFormat=F1}" Width="85"/><DataGridTextColumn Header="결과" Binding="{Binding Result}" Width="100"/></DataGrid.Columns>
+    </DataGrid>
+    <TextBlock Grid.Row="4" Text="현재 매핑 (읽기 전용)" FontWeight="SemiBold" Margin="0,18,0,8"/>
+    <DataGrid x:Name="MappingsGrid" Grid.Row="5" IsReadOnly="True" AutoGenerateColumns="False" CanUserAddRows="False" HeadersVisibility="Column">
+      <DataGrid.Columns><DataGridTextColumn Header="이벤트" Binding="{Binding Event}" Width="*"/><DataGridTextColumn Header="웨이브폼" Binding="{Binding Waveform}" Width="*"/><DataGridCheckBoxColumn Header="활성" Binding="{Binding Active, Mode=OneWay}" Width="60"/><DataGridTextColumn Header="최소 간격 ms" Binding="{Binding MinIntervalMs}" Width="100"/></DataGrid.Columns>
+    </DataGrid>
+    <TextBlock Grid.Row="6" Text="창을 닫으면 트레이로 숨깁니다. 종료는 트레이 메뉴를 사용하세요." Foreground="#596579" Margin="0,14,0,0"/>
+  </Grid>
+</Window>
