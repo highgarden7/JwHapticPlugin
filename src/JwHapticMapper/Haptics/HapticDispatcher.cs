@@ -19,7 +19,7 @@ public sealed record StatusSnapshot(string Connection, EventResult[] Recent, dou
 public sealed class HapticDispatcher
 {
     private readonly HttpClient _http;
-    private readonly AppConfig _config;
+    private AppConfig _config;
     private readonly ChannelReader<MouseEvent> _reader;
     private readonly object _gate = new();
     private readonly Queue<EventResult> _recent = new();
@@ -27,6 +27,15 @@ public sealed class HapticDispatcher
     private readonly Dictionary<MouseEventKind, long> _last = new();
     private string _connection = "disconnected";
     private long _dropped;
+    private string[] _waveforms = Array.Empty<string>();
+    public string[] Waveforms { get { lock (_gate) return (string[])_waveforms.Clone(); } }
+    public AppConfig ConfigSnapshot() { lock (_gate) return JsonSerializer.Deserialize<AppConfig>(JsonSerializer.Serialize(_config, AppConfig.Options), AppConfig.Options)!; }
+    public void Apply(AppConfig config) { lock (_gate) { _config = config; foreach (var m in config.Mappings) m.Available = _waveforms.Contains(m.Waveform); } SetEnabled(config.Enabled); }
+    public async Task PreviewAsync(string waveform)
+    {
+        try { if (!Waveforms.Contains(waveform)) throw new ArgumentException("Unknown waveform"); using var response = await _http.PostAsync("haptic/" + Uri.EscapeDataString(waveform), null); response.EnsureSuccessStatusCode(); }
+        catch (Exception ex) { AppLog.Write("Preview failed", ex); }
+    }
     private int _enabled;
     private long _enabledSince = Stopwatch.GetTimestamp();
     public bool Enabled => Volatile.Read(ref _enabled) != 0;
@@ -38,6 +47,8 @@ public sealed class HapticDispatcher
         Volatile.Write(ref _enabled, enabled ? 1 : 0);
     }
     public void CountDropped() => Interlocked.Increment(ref _dropped);
+    private readonly Channel<MouseEvent> _overflow = Channel.CreateBounded<MouseEvent>(new BoundedChannelOptions(32) { FullMode = BoundedChannelFullMode.DropOldest, AllowSynchronousContinuations = false });
+    public void Dropped(MouseEvent input) { CountDropped(); _overflow.Writer.TryWrite(input); }
     public StatusSnapshot Snapshot()
     {
         lock (_gate) return new(_connection, _recent.Reverse().ToArray(), _latencies.Count == 0 ? 0 : _latencies.Average(),
@@ -49,7 +60,7 @@ public sealed class HapticDispatcher
         lock (_gate)
         {
             _recent.Enqueue(new(input.Kind.ToString(), mapping?.Waveform ?? "—", latency, result));
-            while (_recent.Count > 10) _recent.Dequeue();
+            while (_recent.Count > 200) _recent.Dequeue();
             if (latency.HasValue)
             {
                 _latencies.Enqueue(latency.Value);
@@ -71,6 +82,7 @@ public sealed class HapticDispatcher
             var allowed = new HashSet<string>(names, StringComparer.Ordinal);
             lock (_gate)
             {
+                _waveforms = names;
                 foreach (var mapping in _config.Mappings)
                 {
                     bool available = allowed.Contains(mapping.Waveform);
@@ -97,6 +109,7 @@ public sealed class HapticDispatcher
             using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(5));
             while (await timer.WaitForNextTickAsync(token))
             {
+                while (_overflow.Reader.TryRead(out var dropped)) Record(dropped, null, null, "dropped");
                 if (Stopwatch.GetTimestamp() >= nextProbe)
                 {
                     connected = await ProbeAsync(token);
@@ -105,11 +118,11 @@ public sealed class HapticDispatcher
                 // Bound each batch so even continuous wheel input cannot starve probes.
                 for (int i = 0; i < 32 && _reader.TryRead(out var input); i++)
                 {
-                    var mapping = _config.Mappings.Find(m => m.Event == input.Kind);
-                    if (input.AgeMs > 150) { CountDropped(); Record(input, mapping, null, "stale"); continue; }
+                    Mapping? mapping; lock (_gate) mapping = _config.Mappings.Find(m => m.Event == input.Kind);
+                    if (input.AgeMs > 150) { CountDropped(); Record(input, mapping, null, "dropped"); continue; }
                     if (!Enabled || input.Timestamp < Interlocked.Read(ref _enabledSince) || mapping?.Active != true)
                     { Record(input, mapping, null, "disabled"); continue; }
-                    if (!connected) { Record(input, mapping, null, "disconnected"); continue; }
+                    if (!connected) { Record(input, mapping, null, "error"); continue; }
                     if (_last.TryGetValue(input.Kind, out long last) && Stopwatch.GetElapsedTime(last).TotalMilliseconds < mapping.MinIntervalMs)
                     { Record(input, mapping, null, "throttled"); continue; }
                     _last[input.Kind] = Stopwatch.GetTimestamp();
@@ -121,7 +134,7 @@ public sealed class HapticDispatcher
                         {
                             lock (_gate) mapping.Available = false;
                             AppLog.Write($"WARNING: waveform {mapping.Waveform} returned 404; mapping disabled");
-                            Record(input, mapping, latency, "404");
+                            Record(input, mapping, latency, "error");
                         }
                         else { response.EnsureSuccessStatusCode(); Record(input, mapping, latency, "sent"); }
                     }
@@ -129,7 +142,7 @@ public sealed class HapticDispatcher
                     catch (Exception ex)
                     {
                         AppLog.Write("Haptic request failed; disconnected", ex);
-                        connected = false; Connection("disconnected"); Record(input, mapping, null, "failed");
+                        connected = false; Connection("disconnected"); Record(input, mapping, null, "error");
                     }
                 }
             }

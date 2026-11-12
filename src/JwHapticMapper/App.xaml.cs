@@ -28,6 +28,7 @@ public partial class App : Application
     private StatusWindow? _window;
     private DispatcherTimer? _timer;
     private bool _exiting;
+    private ConfigWatcher? _watcher;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
@@ -41,12 +42,13 @@ public partial class App : Application
         {
             _config = AppConfig.Load();
             var channel = Channel.CreateBounded<MouseEvent>(new BoundedChannelOptions(32)
-            { SingleReader = true, SingleWriter = true, FullMode = BoundedChannelFullMode.DropOldest, AllowSynchronousContinuations = false }, _ => _dispatcher?.CountDropped());
+            { SingleReader = true, SingleWriter = true, FullMode = BoundedChannelFullMode.DropOldest, AllowSynchronousContinuations = false }, _ => _dispatcher?.Dropped(_));
             _dispatcher = new HapticDispatcher(_http, _config, channel.Reader);
             _hook = new MouseHook(channel.Writer);
             await _hook.StartAsync();
             _worker = Task.Run(() => _dispatcher.RunAsync(_stop.Token));
             _window = new StatusWindow(_dispatcher, SetEnabled);
+            _watcher = new ConfigWatcher(config => Dispatcher.InvokeAsync(() => { _config = config; _dispatcher.Apply(config); _window.Reload(); if (_toggle != null) _toggle.Checked = config.Enabled; }));
             var menu = new Forms.ContextMenuStrip();
             menu.Items.Add("상태 창 열기", null, (_, _) => OpenWindow());
             _toggle = new Forms.ToolStripMenuItem("햅틱 켜기·끄기") { Checked = _dispatcher.Enabled };
@@ -73,6 +75,7 @@ public partial class App : Application
     {
         if (_dispatcher == null || _config == null) return;
         _dispatcher.SetEnabled(enabled);
+        _config = _dispatcher.ConfigSnapshot();
         _config.Enabled = enabled;
         if (_toggle != null) _toggle.Checked = enabled;
         try { _config.Save(); } catch (Exception ex) { AppLog.Write("Config save failed", ex); }
@@ -83,6 +86,7 @@ public partial class App : Application
         if (_exiting) return;
         _exiting = true;
         _timer?.Stop();
+        _watcher?.Dispose();
         _hook?.Dispose();
         _stop.Cancel();
         if (_worker != null) await _worker;
@@ -91,6 +95,7 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         _timer?.Stop();
+        _watcher?.Dispose();
         _hook?.Dispose();
         _stop.Cancel();
         _tray?.Dispose();

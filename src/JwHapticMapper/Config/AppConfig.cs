@@ -23,14 +23,15 @@ public sealed class AppConfig
     public bool Enabled { get; set; } = true;
     public List<Mapping> Mappings { get; set; } = new();
     public static readonly string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "JwHapticMapper");
-    private static readonly JsonSerializerOptions Options = new()
+    public static readonly JsonSerializerOptions Options = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase, WriteIndented = true,
         Converters = { new JsonStringEnumConverter() }
     };
     public static AppConfig Defaults() => new() { Mappings = Enum.GetValues<MouseEventKind>().Select(e => new Mapping
     {
-        Event = e, Enabled = e is MouseEventKind.LeftDown or MouseEventKind.RightDown or MouseEventKind.WheelUp or MouseEventKind.WheelDown
+        Event = e, Waveform = e == MouseEventKind.RightDown ? "damp_collision" : "subtle_collision",
+        Enabled = e is MouseEventKind.LeftDown or MouseEventKind.LeftUp or MouseEventKind.RightDown or MouseEventKind.WheelUp or MouseEventKind.WheelDown
     }).ToList() };
     public static AppConfig Load()
     {

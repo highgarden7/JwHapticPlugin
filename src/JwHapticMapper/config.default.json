@@ -1,59 +1,59 @@
-﻿{
-    "enabled":  true,
-    "mappings":  [
-                     {
-                         "event":  "LeftDown",
-                         "waveform":  "subtle_collision",
-                         "enabled":  true,
-                         "minIntervalMs":  30
-                     },
-                     {
-                         "event":  "LeftUp",
-                         "waveform":  "subtle_collision",
-                         "enabled":  false,
-                         "minIntervalMs":  30
-                     },
-                     {
-                         "event":  "RightDown",
-                         "waveform":  "subtle_collision",
-                         "enabled":  true,
-                         "minIntervalMs":  30
-                     },
-                     {
-                         "event":  "RightUp",
-                         "waveform":  "subtle_collision",
-                         "enabled":  false,
-                         "minIntervalMs":  30
-                     },
-                     {
-                         "event":  "MiddleDown",
-                         "waveform":  "subtle_collision",
-                         "enabled":  false,
-                         "minIntervalMs":  30
-                     },
-                     {
-                         "event":  "WheelUp",
-                         "waveform":  "subtle_collision",
-                         "enabled":  true,
-                         "minIntervalMs":  30
-                     },
-                     {
-                         "event":  "WheelDown",
-                         "waveform":  "subtle_collision",
-                         "enabled":  true,
-                         "minIntervalMs":  30
-                     },
-                     {
-                         "event":  "X1Down",
-                         "waveform":  "subtle_collision",
-                         "enabled":  false,
-                         "minIntervalMs":  30
-                     },
-                     {
-                         "event":  "X2Down",
-                         "waveform":  "subtle_collision",
-                         "enabled":  false,
-                         "minIntervalMs":  30
-                     }
-                 ]
+{
+  "enabled": true,
+  "mappings": [
+    {
+      "event": "LeftDown",
+      "waveform": "subtle_collision",
+      "enabled": true,
+      "minIntervalMs": 30
+    },
+    {
+      "event": "LeftUp",
+      "waveform": "subtle_collision",
+      "enabled": true,
+      "minIntervalMs": 30
+    },
+    {
+      "event": "RightDown",
+      "waveform": "damp_collision",
+      "enabled": true,
+      "minIntervalMs": 30
+    },
+    {
+      "event": "RightUp",
+      "waveform": "subtle_collision",
+      "enabled": false,
+      "minIntervalMs": 30
+    },
+    {
+      "event": "MiddleDown",
+      "waveform": "subtle_collision",
+      "enabled": false,
+      "minIntervalMs": 30
+    },
+    {
+      "event": "WheelUp",
+      "waveform": "subtle_collision",
+      "enabled": true,
+      "minIntervalMs": 30
+    },
+    {
+      "event": "WheelDown",
+      "waveform": "subtle_collision",
+      "enabled": true,
+      "minIntervalMs": 30
+    },
+    {
+      "event": "X1Down",
+      "waveform": "subtle_collision",
+      "enabled": false,
+      "minIntervalMs": 30
+    },
+    {
+      "event": "X2Down",
+      "waveform": "subtle_collision",
+      "enabled": false,
+      "minIntervalMs": 30
+    }
+  ]
 }
