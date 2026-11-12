@@ -49,6 +49,10 @@ try
 }
 finally { Directory.Delete(folder, true); }
 var config = AppConfig.Defaults();
+var sequenceJson = "{\"sequence\":[{\"waveform\":\"subtle_collision\"},{\"delayMs\":80},{\"waveform\":\"damp_collision\"}]}";
+var parsedAction = System.Text.Json.JsonSerializer.Deserialize<HapticAction>(sequenceJson, AppConfig.Options)!;
+AppConfig.ValidateAction(parsedAction, 1500);
+Check(parsedAction.Waveform == null && parsedAction.Sequence!.Count == 3, "sequence JSON without waveform round-trips");
 Rule RuleFor(TriggerType t, string wave = "subtle_collision", params Modifier[] mods) => new() { Trigger = new() { Type = t, Modifiers = mods.ToList() }, Action = new() { Waveform = wave }, MinIntervalMs = 0 };
 config.Default.Rules = new() { RuleFor(TriggerType.LeftDown), RuleFor(TriggerType.LeftUp), RuleFor(TriggerType.WheelUp), RuleFor(TriggerType.WheelDown), RuleFor(TriggerType.LeftDown, "damp_collision", Modifier.Ctrl) };
 var code = new Profile { Name = "VS Code", Match = new() { ProcessNames = new() { "Code.exe" } }, Rules = new() { RuleFor(TriggerType.LeftDown, "damp_collision") } };

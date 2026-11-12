@@ -24,14 +24,14 @@ public sealed class SequenceStep
 }
 public sealed class HapticAction
 {
-    public string? Waveform { get; set; } = "subtle_collision";
+    public string? Waveform { get; set; }
     public List<SequenceStep>? Sequence { get; set; }
     [JsonIgnore] public IEnumerable<string> Waveforms => Sequence == null ? new[] { Waveform! } : Sequence.Where(s => s.Waveform != null).Select(s => s.Waveform!);
 }
 public sealed class Rule
 {
     public Trigger Trigger { get; set; } = new();
-    public HapticAction Action { get; set; } = new();
+    public HapticAction Action { get; set; } = new() { Waveform = "subtle_collision" };
     public bool Enabled { get; set; } = true;
     public int MinIntervalMs { get; set; } = 30;
 }
