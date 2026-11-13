@@ -17,7 +17,7 @@ public partial class StatusWindow : FluentWindow
     public StatusWindow(HapticDispatcher dispatcher, Action<bool> toggle, Func<Task<bool>> reconnect, AgentHttpServer? agentServer = null, Func<string, Task>? sendAgentTest = null)
     {
         InitializeComponent();
-        ViewModel = new(dispatcher, toggle, reconnect, () => Navigation.Navigate(typeof(WaveformsPage)), agentServer, plan => new HookPreviewWindow(plan) { Owner = this }.ShowDialog() == true, sendAgentTest);
+        ViewModel = new(dispatcher, toggle, reconnect, () => Navigation.Navigate(typeof(WaveformsPage)), agentServer, plan => new HookPreviewWindow(plan) { Owner = this }.ShowDialog() == true, sendAgentTest, () => Navigation.Navigate(typeof(EventLogPage)));
         DataContext = ViewModel;
         Navigation.SetPageProviderService(new PageProvider(new Dictionary<Type, object>
         {

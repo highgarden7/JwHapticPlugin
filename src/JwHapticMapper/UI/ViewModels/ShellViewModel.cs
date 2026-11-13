@@ -16,9 +16,9 @@ public sealed class ShellViewModel
     public WaveformsViewModel Waveforms { get; }
     public EventLogViewModel EventLog { get; } = new();
     public IntegrationsViewModel Integrations { get; }
-    public ShellViewModel(HapticDispatcher dispatcher, Action<bool> toggle, Func<Task<bool>> reconnect, Action waveforms, AgentHttpServer? server = null, Func<HookChangePlan, bool>? confirm = null, Func<string, Task>? sendTest = null)
+    public ShellViewModel(HapticDispatcher dispatcher, Action<bool> toggle, Func<Task<bool>> reconnect, Action waveforms, AgentHttpServer? server = null, Func<HookChangePlan, bool>? confirm = null, Func<string, Task>? sendTest = null, Action? eventLog = null)
     {
-        _dispatcher = dispatcher; _applied = dispatcher.ConfigSnapshot(); Editor = new(dispatcher, reconnect); Home = new(Editor, toggle, waveforms); Waveforms = new(Editor);
+        _dispatcher = dispatcher; _applied = dispatcher.ConfigSnapshot(); Editor = new(dispatcher, reconnect); Home = new(Editor, toggle, waveforms, eventLog ?? (() => { })); Waveforms = new(Editor);
         Editor.Applied += () => _applied = dispatcher.ConfigSnapshot();
         Integrations = new(server, confirm ?? (_ => false), sendTest ?? (_ => Task.CompletedTask));
     }

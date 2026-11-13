@@ -27,8 +27,9 @@ public sealed class HomeViewModel : ObservableObject
     public string[] QuickWaveforms { get; } = { "subtle_collision", "damp_collision", "damp_state_change", "completed" };
     public AsyncCommand PreviewCommand { get; }
     public RelayCommand WaveformsCommand { get; }
-    public HomeViewModel(EditorWorkspace editor, Action<bool> toggle, Action waveforms)
-    { Editor = editor; _toggle = toggle; PreviewCommand = new(async name => await editor.Preview(new() { Waveform = (string)name! }), editor.Error); WaveformsCommand = new(waveforms); }
+    public RelayCommand EventLogCommand { get; }
+    public HomeViewModel(EditorWorkspace editor, Action<bool> toggle, Action waveforms, Action eventLog)
+    { Editor = editor; _toggle = toggle; PreviewCommand = new(async name => await editor.Preview(new() { Waveform = (string)name! }), editor.Error); WaveformsCommand = new(waveforms); EventLogCommand = new(eventLog); }
     public void Update(StatusSnapshot snapshot, bool enabled, AppConfig config)
     {
         _sync = true; Enabled = enabled; _sync = false;

@@ -66,7 +66,8 @@ internal static class Program
         shell.EventLog.Filters.Single(f => f.Name == "disabled").Selected = true;
         shell.EventLog.Update(new[] { second, new EventResult("LeftUp", "subtle_collision", null, "disabled", "Default") }); Check(shell.EventLog.Rows.Length == 2, "result filter chips combine");
         // Load real XAML/resources without showing a native window or changing user config.
-        var app = new App(); app.InitializeComponent();
+        var app = new SmokeApplication(); app.InitializeComponent();
+        if (Environment.GetCommandLineArgs().Contains("--layout")) { LayoutChecks.Run(app, dispatcher, config); return; }
         foreach (Page page in new Page[] { new HomePage { DataContext = shell.Home }, new RulesPage { DataContext = shell.Rules }, new WaveformsPage { DataContext = shell.Waveforms }, new EventLogPage { DataContext = shell.EventLog }, new SettingsPage { DataContext = shell.Settings }, new IntegrationsPage { DataContext = shell.Integrations } })
         { page.Measure(new Size(1000, 800)); page.Arrange(new Rect(0, 0, 1000, 800)); Check(page.IsMeasureValid, page.GetType().Name + " XAML/layout"); }
         Check(((System.Windows.Media.Color)app.FindResource("AccentColor")).ToString() == "#FF5EB8FF", "central accent token");
@@ -81,5 +82,18 @@ internal static class Program
         Check(((System.Windows.Media.SolidColorBrush)disabledBody.Background).Color == background && ((System.Windows.Media.SolidColorBrush)disabledSave.Foreground).Color == foreground && disabledBody.Opacity == 1, "disabled Save template preserves contrast without fading");
         Check(new Button { Style = (Style)app.FindResource(typeof(Button)) }.MinHeight >= 36 && new CheckBox { Style = (Style)app.FindResource(typeof(CheckBox)) }.MinHeight >= 36 && new Slider { Style = (Style)app.FindResource(typeof(Slider)) }.MinHeight >= 36, "shared click targets are at least 36px");
         Check(JsonSerializer.Serialize(dispatcher.ConfigSnapshot(), AppConfig.Options) == JsonSerializer.Serialize(config, AppConfig.Options), "runtime config unchanged by UI tests");
+    }
+}
+
+internal sealed class SmokeApplication : Application
+{
+    // Dispatcher-based rendering must not run the real startup, Mutex, hook or shutdown path.
+    protected override void OnStartup(StartupEventArgs e) { }
+    public void InitializeComponent()
+    {
+        ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        Resources.MergedDictionaries.Add(new Wpf.Ui.Markup.ThemesDictionary { Theme = Wpf.Ui.Appearance.ApplicationTheme.Dark });
+        Resources.MergedDictionaries.Add(new Wpf.Ui.Markup.ControlsDictionary());
+        Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/JwHapticMapper;component/UI/Resources/DesignTokens.xaml") });
     }
 }
