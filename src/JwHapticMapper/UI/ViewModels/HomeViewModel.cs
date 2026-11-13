@@ -5,7 +5,7 @@ using JwHapticMapper.Haptics;
 using JwHapticMapper.Config;
 namespace JwHapticMapper.UI.ViewModels;
 
-public sealed record LatencyBar(double Height, double Value);
+public sealed record LatencyBar(double Height, double Value, bool IsLatest = false);
 public sealed class HomeViewModel : ObservableObject
 {
     private readonly Action<bool> _toggle;
@@ -39,7 +39,8 @@ public sealed class HomeViewModel : ObservableObject
         Inheritance = profile?.Match == null ? "기본 규칙" : profile.InheritDefault ? "Default 규칙 상속" : "독립 규칙";
         Average = snapshot.Average.ToString("F1"); Details = $"최대 {snapshot.Maximum:F1} ms · 최근 {snapshot.Samples}개"; Responses = $"최근 응답 {snapshot.Samples}개"; Dropped = $"폐기 {snapshot.Dropped}건";
         Recent = snapshot.Recent.Where(r => r.Result == "sent").Take(6).Select(r => new EventRow(r)).ToArray();
-        Bars = snapshot.Recent.Where(r => r.LatencyMs.HasValue).Take(20).Reverse().Select(r => new LatencyBar(Math.Clamp(r.LatencyMs!.Value / 60.0 * 40, 3, 40), r.LatencyMs.Value)).ToArray();
+        var samples = snapshot.Recent.Where(r => r.LatencyMs.HasValue).Take(20).Reverse().ToArray();
+        Bars = samples.Select((r, index) => new LatencyBar(Math.Clamp(r.LatencyMs!.Value / 60.0 * 40, 4, 40), r.LatencyMs.Value, index == samples.Length - 1)).ToArray();
         foreach (string property in new[] { nameof(Connected), nameof(Connection), nameof(Profile), nameof(Process), nameof(Inheritance), nameof(Average), nameof(Details), nameof(Responses), nameof(Dropped), nameof(Recent), nameof(Empty), nameof(Bars) }) Raise(property);
     }
 }
@@ -52,6 +53,6 @@ public sealed class EventRow
     public string Waveform => Source.Waveform;
     public string Latency => Source.LatencyMs is double ms ? $"{ms:F1} ms" : "—";
     public string Result => Source.Result;
-    public Wpf.Ui.Controls.SymbolRegular Icon => Enum.TryParse<TriggerType>(Source.Event, out var t) ? InputLabels.Icon(t) : Wpf.Ui.Controls.SymbolRegular.Play24;
+    public InputIcon Icon => InputLabels.Icon(Source.Event);
     public string ColorResource => Result switch { "sent" => "ConnectedBrush", "throttled" => "WarningBrush", "error" => "ErrorBrush", "dropped" => "WarningBrush", _ => "SecondaryBrush" };
 }

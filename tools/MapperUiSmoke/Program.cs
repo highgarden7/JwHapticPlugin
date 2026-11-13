@@ -35,6 +35,12 @@ internal static class Program
         Check(!rule.Expanded && other.Expanded, "only one rule expanded");
         rule.ActionType = "Sequence"; rule.Steps.Add(new() { Waveform = "subtle_collision" }); rule.Steps.Add(new() { DelayMs = 80 }); rule.Steps.Add(new() { Waveform = "damp_collision" });
         Check(rule.ToRule().Action.Sequence!.Count == 3 && rule.Timeline.Length == 3, "sequence editing and timeline");
+        rule.Steps.Add(new() { Waveform = "sharp_collision" }); rule.Steps.Add(new() { DelayMs = 80 }); rule.Steps.Add(new() { Waveform = "completed" });
+        Check(rule.MiniSteps.Length == 5 && rule.MiniSteps[0].Text == "subtle" && rule.MiniSteps.Last().Text == "+2", "sequence preview limits to four steps plus remainder");
+        Check(InputLabels.Icon(TriggerType.LeftDown).Glyph == "\uE962" && InputLabels.Icon(TriggerType.X1Down).IsFontIcon, "clicks and buttons use Fluent mouse icon");
+        Check(new[] { TriggerType.WheelUp, TriggerType.WheelDown, TriggerType.DoubleClick, TriggerType.LongPress, TriggerType.DragStart, TriggerType.DragEnd }.Select(InputLabels.Icon).Distinct().Count() == 6, "wheel and gestures have distinct icons");
+        Check(InputLabels.Icon("Preview").Symbol != Wpf.Ui.Controls.SymbolRegular.Play24, "play icon reserved for test buttons");
+        Check(new WaveformItem("subtle_collision").Description == "가벼운 접촉, 휠 노치에 적합" && new WaveformItem("new_waveform").Description == "", "waveform descriptions and unknown fallback");
         shell.Settings.LongPress = "700"; Check(editor.Dirty, "settings share draft dirty state");
         editor.RevertCommand.Execute(null); Check(!editor.Dirty && shell.Settings.LongPress == "500", "Revert restores all pages");
         shell.Waveforms.Search = "NEW_";
@@ -43,6 +49,8 @@ internal static class Program
         var first = new EventResult("LeftDown", "subtle_collision", 12, "sent", "Default");
         var ignored = new EventResult("LeftUp", "subtle_collision", null, "disabled", "Default");
         shell.EventLog.Update(new[] { first, ignored }); Check(shell.EventLog.Rows.Length == 1, "default sent filter");
+        shell.Home.Update(new StatusSnapshot("connected", new[] { first, new EventResult("WheelUp", "subtle_collision", 0, "sent", "Default") }, 6, 12, 2, 0, "Default", "Code.exe", false), true, config);
+        Check(shell.Home.Bars.All(b => b.Height >= 4) && shell.Home.Bars.Count(b => b.IsLatest) == 1 && shell.Home.Bars.Last().IsLatest, "graph minimum height and latest-only accent");
         shell.EventLog.ClearCommand.Execute(null); Check(shell.EventLog.Empty, "log clear hides current records");
         var second = new EventResult("LeftDown", "subtle_collision", 12, "sent", "Default");
         shell.EventLog.Update(new[] { second, first, ignored }); Check(shell.EventLog.Rows.Length == 1, "new identical event survives clear");
@@ -53,6 +61,16 @@ internal static class Program
         foreach (Page page in new Page[] { new HomePage { DataContext = shell.Home }, new RulesPage { DataContext = shell.Rules }, new WaveformsPage { DataContext = shell.Waveforms }, new EventLogPage { DataContext = shell.EventLog }, new SettingsPage { DataContext = shell.Settings } })
         { page.Measure(new Size(1000, 800)); page.Arrange(new Rect(0, 0, 1000, 800)); Check(page.IsMeasureValid, page.GetType().Name + " XAML/layout"); }
         Check(((System.Windows.Media.Color)app.FindResource("AccentColor")).ToString() == "#FF5EB8FF", "central accent token");
+        var foreground = ((System.Windows.Media.SolidColorBrush)app.FindResource("SecondaryBrush")).Color;
+        var background = ((System.Windows.Media.SolidColorBrush)app.FindResource("DisabledButtonBrush")).Color;
+        static double Luminance(System.Windows.Media.Color c) { static double Linear(byte channel) { double s = channel / 255.0; return s <= 0.04045 ? s / 12.92 : Math.Pow((s + 0.055) / 1.055, 2.4); } return 0.2126 * Linear(c.R) + 0.7152 * Linear(c.G) + 0.0722 * Linear(c.B); }
+        double contrast = (Luminance(foreground) + 0.05) / (Luminance(background) + 0.05);
+        Check(contrast >= 3, $"disabled Save text contrast {contrast:F2}:1");
+        var disabledSave = new Button { Style = (Style)app.FindResource("AccentButton"), IsEnabled = false };
+        disabledSave.ApplyTemplate();
+        var disabledBody = (Border)disabledSave.Template.FindName("Body", disabledSave);
+        Check(((System.Windows.Media.SolidColorBrush)disabledBody.Background).Color == background && ((System.Windows.Media.SolidColorBrush)disabledSave.Foreground).Color == foreground && disabledBody.Opacity == 1, "disabled Save template preserves contrast without fading");
+        Check(new Button { Style = (Style)app.FindResource(typeof(Button)) }.MinHeight >= 36 && new CheckBox { Style = (Style)app.FindResource(typeof(CheckBox)) }.MinHeight >= 36 && new Slider { Style = (Style)app.FindResource(typeof(Slider)) }.MinHeight >= 36, "shared click targets are at least 36px");
         Check(JsonSerializer.Serialize(dispatcher.ConfigSnapshot(), AppConfig.Options) == JsonSerializer.Serialize(config, AppConfig.Options), "runtime config unchanged by UI tests");
     }
 }

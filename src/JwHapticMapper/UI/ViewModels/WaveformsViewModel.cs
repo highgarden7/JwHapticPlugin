@@ -7,6 +7,11 @@ namespace JwHapticMapper.UI.ViewModels;
 public sealed record WaveformItem(string Id)
 {
     public string Name => CultureInfo.InvariantCulture.TextInfo.ToTitleCase(Id.Replace('_', ' '));
+    public string Description => Id switch
+    {
+        "subtle_collision" => "가벼운 접촉, 휠 노치에 적합", "damp_collision" => "중간 세기, 부드럽게 감쇠", "sharp_collision" => "강한 충돌감",
+        "damp_state_change" => "부드러운 상태 전환", "sharp_state_change" => "짧고 또렷한 펄스", "completed" => "작업 완료", "knock" => "질문·확인 요청", "ringing" => "급한 알림", _ => ""
+    };
     public string Group => Id switch
     {
         "subtle_collision" or "damp_collision" or "sharp_collision" or "damp_state_change" => "정밀 보조",

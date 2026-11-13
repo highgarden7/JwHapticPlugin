@@ -14,8 +14,17 @@ public static class InputLabels
         TriggerType.DoubleClick => "더블클릭", TriggerType.LongPress => "길게 누르기", TriggerType.DragStart => "드래그 시작", _ => "드래그 끝"
     };
     public static string Name(string type) => Enum.TryParse<TriggerType>(type, out var parsed) ? Name(parsed) : type == "WheelStop" ? "스크롤 멈춤" : type == "Preview" ? "미리느끼기" : type;
-    public static SymbolRegular Icon(TriggerType type) => type switch { TriggerType.WheelUp => SymbolRegular.ArrowUp24, TriggerType.WheelDown => SymbolRegular.ArrowDown24, _ => SymbolRegular.Cursor24 };
+    public static InputIcon Icon(TriggerType type) => type switch
+    {
+        TriggerType.WheelUp => new(SymbolRegular.ArrowUp24), TriggerType.WheelDown => new(SymbolRegular.ArrowDown24),
+        TriggerType.DoubleClick => new(SymbolRegular.TapDouble24), TriggerType.LongPress => new(SymbolRegular.Timer24),
+        TriggerType.DragStart => new(SymbolRegular.Drag24), TriggerType.DragEnd => new(SymbolRegular.CheckmarkCircle24),
+        _ => new(SymbolRegular.CursorClick24, "\uE962") // Fluent font Mouse glyph, absent from WPF-UI's SymbolRegular enum.
+    };
+    public static InputIcon Icon(string type) => Enum.TryParse<TriggerType>(type, out var parsed) ? Icon(parsed) : new(type == "WheelStop" ? SymbolRegular.ArrowSort24 : SymbolRegular.Pulse24);
 }
+public sealed record InputIcon(SymbolRegular Symbol, string? Glyph = null) { public bool IsFontIcon => Glyph != null; }
+public sealed record SequenceMiniChip(string Text, string Full);
 public sealed class RuleViewModel : ObservableObject
 {
     private readonly EditorWorkspace _owner;
@@ -37,12 +46,14 @@ public sealed class RuleViewModel : ObservableObject
     public double IntervalMaximum => int.TryParse(Interval, out int value) ? Math.Clamp(value, 1000, 60000) : 1000;
     public bool Expanded { get => _expanded; set { if (Set(ref _expanded, value) && value) _owner.Rules.Expand(this); } }
     public string Label => string.Join(" + ", new[] { Ctrl ? "Ctrl" : null, Shift ? "Shift" : null, Alt ? "Alt" : null, InputLabels.Name(Type) }.Where(s => s != null));
-    public string Summary => IsSequence ? $"시퀀스 · {Steps.Count}단계" : $"최소 간격 {Interval} ms";
+    public string Summary => $"최소 간격 {Interval} ms";
     public string ActionSummary => IsSequence ? string.Join(" → ", Steps.Select(s => s.Waveform ?? $"{s.DelayMs}ms")) : Waveform;
     public bool IsWheel => Type is TriggerType.WheelUp or TriggerType.WheelDown;
     public string WheelSummary => $"느림 → {Waveform}   ·   멈춤 → {_owner.Settings.EndWaveformSummary}";
     public string Group => IsWheel ? "휠" : Type >= TriggerType.DoubleClick ? "제스처" : "클릭";
-    public SymbolRegular Icon => InputLabels.Icon(Type);
+    public InputIcon Icon => InputLabels.Icon(Type);
+    public SequenceMiniChip[] MiniSteps => Steps.Take(4).Select(s => new SequenceMiniChip(s.Waveform is string waveform ? ShortWaveform(waveform) : $"{s.DelayMs}ms", s.Description)).Concat(Steps.Count > 4 ? new[] { new SequenceMiniChip($"+{Steps.Count - 4}", $"추가 {Steps.Count - 4}단계") } : Array.Empty<SequenceMiniChip>()).ToArray();
+    private static string ShortWaveform(string name) { string prefix = name.Split('_')[0]; return prefix.Length > 6 ? prefix[..6] : prefix; }
     public string AddWaveform { get; set; } = "subtle_collision";
     public string AddDelay { get; set; } = "80";
     public SequenceStep? SelectedStep { get; set; }
@@ -72,7 +83,7 @@ public sealed class RuleViewModel : ObservableObject
     private void Move(int delta) { if (SelectedStep == null) return; int i = Steps.IndexOf(SelectedStep); if (i + delta >= 0 && i + delta < Steps.Count) Steps.Move(i, i + delta); }
     private void Changed(bool regroup = false)
     {
-        _owner.MarkDirty(); Raise(nameof(Label)); Raise(nameof(Summary)); Raise(nameof(ActionSummary)); Raise(nameof(Icon)); Raise(nameof(IsWheel)); Raise(nameof(WheelSummary));
+        _owner.MarkDirty(); Raise(nameof(Label)); Raise(nameof(Summary)); Raise(nameof(ActionSummary)); Raise(nameof(Icon)); Raise(nameof(IsWheel)); Raise(nameof(WheelSummary)); Raise(nameof(MiniSteps));
         if (regroup) _owner.Rules.Regroup();
     }
     public Rule ToRule()

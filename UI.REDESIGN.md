@@ -39,3 +39,16 @@ dotnet run --project src/JwHapticMapper/JwHapticMapper.csproj
 ```
 
 UI 검사 22개, 기존 동작 회귀 검사 25개 통과. 초기 Fluent 창과 홈/규칙 페이지는 실제 화면에서 확인했고 제목·드롭다운 스타일을 보완했습니다. 이후 화면 자동 조작은 사용자의 물리적 Escape 입력으로 중단하여 추가 조작하지 않았습니다. 최종 XAML은 코드 기반 5페이지 레이아웃 검사로 확인했습니다.
+
+## 2026-11-13 UI polish
+
+- `UI/StatusWindow.xaml`, `UI/Resources/DesignTokens.xaml`: 중립 회색 불투명 배경을 위해 Mica 제거. 규칙 사이드바 아이콘을 목록으로 변경. 내비게이션은 모든 페이지에서 채운 배경 + 왼쪽 강조 막대로 통일. 버튼·체크박스·슬라이더 등의 클릭 영역 36px 이상. 비활성 저장 버튼은 페이드 대신 명시적인 전경/배경을 사용해 텍스트 대비 5.56:1 확보.
+- `UI/ViewModels/RuleViewModel.cs`: 입력 아이콘 공통 매핑과 시퀀스 미니 칩 표시 모델. 클릭/버튼은 Segoe Fluent Icons Mouse(E962), 휠은 위/아래, 더블클릭/길게 누르기/드래그는 각각 별도 WPF-UI Fluent 아이콘. 실제 실행 규칙이나 저장 형식은 변경하지 않음. Mouse 글리프 출처: https://learn.microsoft.com/en-us/windows/apps/design/iconography/segoe-fluent-icons-font
+- `UI/Pages/HomePage.xaml`, `UI/ViewModels/HomeViewModel.cs`: 최근 진동을 56px 한 줄로 정리. 입력 아이콘/이름·프로필/파형 칩/우측 지연. 그래프 막대 폭 5px, 간격 3px, 최소 높이 4px, 최신 막대만 강조색이고 나머지는 #3E5E7A.
+- `UI/Pages/RulesPage.xaml`: 접힌 카드 약 72px, 미니 단계 칩 최대 4개 + 나머지 수, 작은 회색 섹션 헤더와 섹션 간 간격.
+- `UI/Pages/WaveformsPage.xaml`, `UI/ViewModels/WaveformsViewModel.cs`: 돋보기/placeholder 검색창 280×40, 카드 높이 112px, 재생 버튼 우측 상단, 지정된 8개 설명 추가.
+- `UI/Pages/EventLogPage.xaml`: 공통 트리거 아이콘을 입력 열에도 적용.
+- `UI/Pages/SettingsPage.xaml`: Windows 설정 스타일 행, 140×38 숫자 입력 및 오른쪽 단위·아래 범위 안내. 끝 파형은 토글/라벨/드롭다운을 왼쪽 한 줄로 배치하고 토글 off면 드롭다운 비활성.
+- `tools/MapperUiSmoke/Program.cs`: 아이콘 구분, 미니 칩 제한, 설명 fallback, 그래프 최신 강조, 비활성 저장 대비/템플릿 및 클릭 영역 검사 추가.
+
+변경 범위는 UI 및 표시용 ViewModel/검사/이 문서에 한정됩니다. 훅·디스패처·설정 스키마·플러그인 호출은 변경하지 않았습니다. 실제 홈에서 색상/아이콘/목록/그래프를 확인했고 이후 Escape로 화면 자동 조작이 중단되어 다른 페이지는 XAML/layout 검사로 확인했습니다.
