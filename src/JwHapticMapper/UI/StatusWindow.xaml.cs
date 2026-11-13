@@ -14,10 +14,11 @@ namespace JwHapticMapper.UI;
 public partial class StatusWindow : FluentWindow
 {
     public ShellViewModel ViewModel { get; }
-    public StatusWindow(HapticDispatcher dispatcher, Action<bool> toggle, Func<Task<bool>> reconnect, AgentHttpServer? agentServer = null, Func<AgentTestRequest, Task>? sendAgentTest = null)
+    public StatusWindow(HapticDispatcher dispatcher, Action<bool> toggle, Func<Task<bool>> reconnect, AgentHttpServer? agentServer = null, Func<AgentTestRequest, Task>? sendAgentTest = null, DiagnosticsBuffer? diagnostics = null, bool persistDiagnosticFilters = true)
     {
         InitializeComponent();
-        ViewModel = new(dispatcher, toggle, reconnect, () => Navigation.Navigate(typeof(WaveformsPage)), agentServer, plan => new HookPreviewWindow(plan) { Owner = this }.ShowDialog() == true, sendAgentTest, () => Navigation.Navigate(typeof(EventLogPage)));
+        ViewModel = new(dispatcher, toggle, reconnect, () => Navigation.Navigate(typeof(WaveformsPage)), agentServer, plan => new HookPreviewWindow(plan) { Owner = this }.ShowDialog() == true, sendAgentTest, () => Navigation.Navigate(typeof(EventLogPage)), diagnostics, persistDiagnosticFilters ? System.IO.Path.Combine(Config.AppConfig.Folder, "diagnostics-ui.json") : null);
+        ViewModel.EventLog.BackCommand = new(() => { if (!Navigation.GoBack()) Navigation.Navigate(typeof(SettingsPage)); });
         DataContext = ViewModel;
         Navigation.SetPageProviderService(new PageProvider(new Dictionary<Type, object>
         {
@@ -28,7 +29,7 @@ public partial class StatusWindow : FluentWindow
         Loaded += (_, _) => { Navigation.Navigate(typeof(HomePage)); Refresh(); };
     }
     public void Reload() => ViewModel.Reload();
-    public void Refresh() { if (IsVisible || !IsLoaded) ViewModel.Refresh(); }
+    public void Refresh() { ViewModel.CaptureDiagnostics(); if (IsVisible || !IsLoaded) ViewModel.Refresh(); }
     private sealed class PageProvider : INavigationViewPageProvider
     {
         private readonly Dictionary<Type, object> _pages;

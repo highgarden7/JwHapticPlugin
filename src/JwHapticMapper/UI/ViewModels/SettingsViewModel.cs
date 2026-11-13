@@ -7,6 +7,7 @@ namespace JwHapticMapper.UI.ViewModels;
 public sealed class SettingsViewModel : ObservableObject
 {
     public EditorWorkspace Editor { get; }
+    public RelayCommand OpenLogCommand { get; set; } = new(() => { });
     private string _window = "200", _ticks = "4", _stop = "150", _long = "500", _max = "1500", _end = "subtle_collision";
     private bool _endEnabled, _fullscreen;
     private string _questionEndings = "";

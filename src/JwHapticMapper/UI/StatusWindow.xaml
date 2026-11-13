@@ -31,14 +31,7 @@
             <ui:SymbolIcon Symbol="Pulse24"/>
           </ui:NavigationViewItem.Icon>
         </ui:NavigationViewItem>
-        <ui:NavigationViewItem Style="{StaticResource {x:Type ui:NavigationViewItem}}" TargetPageType="{x:Type pages:EventLogPage}">
-          <ui:NavigationViewItem.Content>
-            <TextBlock Text="이벤트 로그"/>
-          </ui:NavigationViewItem.Content>
-          <ui:NavigationViewItem.Icon>
-            <ui:SymbolIcon Symbol="List24"/>
-          </ui:NavigationViewItem.Icon>
-        </ui:NavigationViewItem>
+
       </ui:NavigationView.MenuItems>
       <ui:NavigationView.FooterMenuItems>
         <ui:NavigationViewItem Style="{StaticResource {x:Type ui:NavigationViewItem}}" TargetPageType="{x:Type pages:IntegrationsPage}">

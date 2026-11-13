@@ -52,7 +52,7 @@ internal static class Program
         Check(editor.AgentMappings.ToMappings().Options.Ducking.PreGapMs == 200, "ducking options round-trip");
         editor.RevertCommand.Execute(null);
         Check(!editor.Dirty && editor.AgentMappings.Options.PreGapMs == "150" && !editor.AgentMappings.CommonRows.Single(r => r.Key == "approval").Repeat.Enabled, "Revert restores ducking and repeat defaults");
-        Check(shell.EventLog.Filters.Any(f => f.Name == "ducked"), "ducked result filter exists");
+        Check(shell.EventLog.Filters.Any(f => f.Name == "problems"), "problem filter includes ducked results");
         var agent = shell.Editor.AgentMappings.Sources[0].Rows.Single(r => r.Key == "question");
         agent.Mode = AgentMappingMode.custom; agent.Pattern.Waveform = "damp_collision";
         agent.AddConditionCommand.Execute(null); agent.Conditions[0].CwdContains = "stayg";
@@ -81,16 +81,19 @@ internal static class Program
         shell.Waveforms.Search = "no-match"; Check(shell.Waveforms.Empty, "waveform empty state"); shell.Waveforms.Search = "";
         var first = new EventResult("LeftDown", "subtle_collision", 12, "sent", "Default");
         var ignored = new EventResult("LeftUp", "subtle_collision", null, "disabled", "Default");
-        shell.EventLog.Update(new[] { first, ignored }); Check(shell.EventLog.Rows.Length == 1, "default sent filter");
+        shell.EventLog.SetVisible(true);
+        shell.EventLog.Update(new[] { first, ignored }); shell.EventLog.Flush(force: true); Check(shell.EventLog.Rows.Length == 0, "default mouse filter shows problems only");
+        shell.EventLog.MouseProblemsOnly = false; shell.EventLog.Flush(force: true); Check(shell.EventLog.Rows.Length == 2, "mouse normal and disabled results can be inspected");
         shell.Home.Update(new StatusSnapshot("connected", new[] { first, new EventResult("WheelUp", "subtle_collision", 0, "sent", "Default") }, 6, 12, 2, 0, "Default", "Code.exe", false), true, config);
         Check(shell.Home.Bars.All(b => b.Height >= 4) && shell.Home.Bars.Count(b => b.IsLatest) == 1 && shell.Home.Bars.Last().IsLatest, "graph minimum height and latest-only accent");
         shell.EventLog.ClearCommand.Execute(null); Check(shell.EventLog.Empty, "log clear hides current records");
         var second = new EventResult("LeftDown", "subtle_collision", 12, "sent", "Default");
-        shell.EventLog.Update(new[] { second, first, ignored }); Check(shell.EventLog.Rows.Length == 1, "new identical event survives clear");
+        shell.EventLog.Update(new[] { second, first, ignored }); shell.EventLog.Flush(force: true); Check(shell.EventLog.Rows.Length == 1, "new identical event survives clear");
         shell.EventLog.Filters.Single(f => f.Name == "disabled").Selected = true;
-        shell.EventLog.Update(new[] { second, new EventResult("LeftUp", "subtle_collision", null, "disabled", "Default") }); Check(shell.EventLog.Rows.Length == 2, "result filter chips combine");
+        shell.EventLog.Update(new[] { second, new EventResult("LeftUp", "subtle_collision", null, "disabled", "Default") }); shell.EventLog.Flush(force: true); Check(shell.EventLog.Rows.Length == 2, "result filter chips combine");
         // Load real XAML/resources without showing a native window or changing user config.
         var app = new SmokeApplication(); app.InitializeComponent();
+        DiagnosticsChecks.Run(app);
         if (Environment.GetCommandLineArgs().Contains("--layout")) { LayoutChecks.Run(app, dispatcher, config); return; }
         foreach (Page page in new Page[] { new HomePage { DataContext = shell.Home }, new RulesPage { DataContext = shell.Rules }, new WaveformsPage { DataContext = shell.Waveforms }, new EventLogPage { DataContext = shell.EventLog }, new SettingsPage { DataContext = shell.Settings }, new IntegrationsPage { DataContext = shell.Integrations } })
         { page.Measure(new Size(1000, 800)); page.Arrange(new Rect(0, 0, 1000, 800)); Check(page.IsMeasureValid, page.GetType().Name + " XAML/layout"); }

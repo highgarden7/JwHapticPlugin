@@ -10,6 +10,7 @@ using JwHapticMapper.Config;
 using JwHapticMapper.Haptics;
 using JwHapticMapper.Input;
 using JwHapticMapper.UI;
+using JwHapticMapper.UI.ViewModels;
 using JwHapticMapper.Agents;
 using Forms = System.Windows.Forms;
 
@@ -56,14 +57,16 @@ public partial class App : Application
             _hook = new MouseHook(channel.Writer);
             await _hook.StartAsync();
             _worker = Task.Run(() => _dispatcher.RunAsync(_stop.Token));
+            var diagnosticDisplay = new DiagnosticsBuffer();
             var agentPipeline = new AgentPipeline(_dispatcher);
-            _agentServer = new AgentHttpServer(payload => { var input = agentPipeline.Process(payload); _agentServer?.Classified(input); return Task.CompletedTask; }, () => agentPipeline.CodexToolObserved);
+            _agentServer = new AgentHttpServer(payload => { var input = agentPipeline.Process(payload); _agentServer?.Classified(input);
+                try { diagnosticDisplay.Observe(payload, input); } catch (Exception ex) { AppLog.Write("Diagnostics display observation failed", ex); } return Task.CompletedTask; }, () => agentPipeline.CodexToolObserved);
             _agentServer.Start();
             _window = new StatusWindow(_dispatcher, SetEnabled, CheckConnectionAsync, _agentServer, async request =>
             {
                 using var body = new StringContent(AgentTestSamples.Json(request), System.Text.Encoding.UTF8, "application/json");
                 using var response = await _http.PostAsync(AgentHttpServer.Address + "agent/" + request.Source, body, _stop.Token); response.EnsureSuccessStatusCode();
-            });
+            }, diagnosticDisplay);
             _watcher = new ConfigWatcher(config => Dispatcher.InvokeAsync(() =>
             {
                 if (_exiting) return;

@@ -100,6 +100,24 @@
                 </ui:CardControl.Header>
                 <ComboBox ItemsSource="{Binding Editor.Settings.CodexModes}" SelectedItem="{Binding Editor.Settings.CodexDetection}" Width="220"/>
               </ui:CardControl>
+              <Border Style="{StaticResource Card}" CornerRadius="0" Padding="16" Margin="0,0,0,2">
+                <StackPanel>
+                  <Button Command="{Binding RecentCommand}" HorizontalContentAlignment="Stretch" Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,0,8"><DockPanel><ui:SymbolIcon DockPanel.Dock="Right" Symbol="ChevronRight24"/><TextBlock Text="최근 수신" Style="{StaticResource RowTitle}"/></DockPanel></Button>
+                  <TextBlock Text="아직 수신 없음" Style="{StaticResource Secondary}" Visibility="{Binding NoRecent, Converter={StaticResource BoolVisibility}}"/>
+                  <ItemsControl ItemsSource="{Binding RecentRows}">
+                    <ItemsControl.ItemTemplate><DataTemplate>
+                      <Button Command="{Binding DataContext.RecentCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" Height="40" Padding="0" Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch" ToolTip="이 출처의 진단 로그 열기">
+                        <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="108"/><ColumnDefinition Width="120"/><ColumnDefinition/><ColumnDefinition Width="80"/></Grid.ColumnDefinitions>
+                          <TextBlock Text="{Binding Time}" Style="{StaticResource Secondary}" VerticalAlignment="Center"/>
+                          <TextBlock Grid.Column="1" Text="{Binding Event}" Style="{StaticResource Secondary}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Event}" VerticalAlignment="Center"/>
+                          <TextBlock Grid.Column="2" Text="{Binding Pattern}" Style="{StaticResource ChipText}" Margin="8,0" VerticalAlignment="Center" ToolTip="{Binding Pattern}"/>
+                          <TextBlock Grid.Column="3" Text="{Binding Result}" Style="{StaticResource Secondary}" TextAlignment="Right" VerticalAlignment="Center"/>
+                        </Grid>
+                      </Button>
+                    </DataTemplate></ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
               <ItemsControl ItemsSource="{Binding Mapping.Rows}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate>

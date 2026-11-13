@@ -1,5 +1,6 @@
 using System;
 using System.Threading.Tasks;
+using System.Linq;
 using JwHapticMapper.Agents;
 namespace JwHapticMapper.UI.ViewModels;
 
@@ -11,12 +12,12 @@ public sealed class IntegrationsViewModel : ObservableObject
     public AgentMappingEditorViewModel Mappings => Editor.AgentMappings;
     public IntegrationSourceViewModel[] Sources { get; }
     public string ServerState => _server?.State ?? "수신 서버 없음";
-    public IntegrationsViewModel(EditorWorkspace editor, AgentHttpServer? server, Func<HookChangePlan, bool> confirm, Func<AgentTestRequest, Task> sendTest)
+    public IntegrationsViewModel(EditorWorkspace editor, AgentHttpServer? server, Func<HookChangePlan, bool> confirm, Func<AgentTestRequest, Task> sendTest, Action<string>? openLog = null)
     {
         Editor = editor;
         _server = server; _observed = () => server?.CodexToolObserved == true;
         var installer = new HookInstaller();
-        Sources = new[] { new IntegrationSourceViewModel("claude", installer, editor, confirm, sendTest), new IntegrationSourceViewModel("codex", installer, editor, confirm, sendTest) };
+        Sources = new[] { new IntegrationSourceViewModel("claude", installer, editor, confirm, sendTest, openLog), new IntegrationSourceViewModel("codex", installer, editor, confirm, sendTest, openLog) };
     }
     public void Refresh(Config.CodexQuestionDetection mode = Config.CodexQuestionDetection.auto)
     {
@@ -41,8 +42,19 @@ public sealed class IntegrationSourceViewModel : ObservableObject
     public RelayCommand RemoveCommand { get; }
     public AsyncCommand TestCommand { get; }
     public AsyncCommand ClickTestCommand { get; }
-    public IntegrationSourceViewModel(string source, HookInstaller installer, EditorWorkspace editor, Func<HookChangePlan, bool> confirm, Func<AgentTestRequest, Task> sendTest)
+    public RelayCommand RecentCommand { get; }
+    public DiagnosticRow[] RecentRows { get; private set; } = Array.Empty<DiagnosticRow>();
+    public bool NoRecent => RecentRows.Length == 0;
+    private long _recentId = -1;
+    public void RefreshRecent(DiagnosticItem[] items)
     {
+        var sourceItems = items.Where(i => i.Result.Source == Source).ToArray();
+        long id = sourceItems.LastOrDefault()?.Id ?? 0; if (id == _recentId) return; _recentId = id;
+        RecentRows = DiagnosticRow.Group(sourceItems).Take(5).ToArray(); Raise(nameof(RecentRows)); Raise(nameof(NoRecent));
+    }
+    public IntegrationSourceViewModel(string source, HookInstaller installer, EditorWorkspace editor, Func<HookChangePlan, bool> confirm, Func<AgentTestRequest, Task> sendTest, Action<string>? openLog = null)
+    {
+        RecentCommand = new(() => openLog?.Invoke(source));
         Editor = editor; Mapping = editor.AgentMappings.Sources[Array.FindIndex(new[] { "claude", "codex" }, s => s == source)];
         Source = source; ConfigPath = installer.ConfigPath(source); Registration = installer.IsInstalled(source) ? "hook 등록됨" : "hook 미등록";
         void Change(bool install)

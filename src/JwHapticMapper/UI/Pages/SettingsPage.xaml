@@ -136,6 +136,13 @@
           </StackPanel>
         </ui:CardControl>
       </StackPanel>
+      <StackPanel Margin="0,0,0,24">
+        <TextBlock Text="진단" Style="{StaticResource SectionTitle}"/>
+        <ui:CardControl Style="{StaticResource GroupRow}" CornerRadius="12">
+          <ui:CardControl.Header><StackPanel><TextBlock Text="이벤트 로그 열기" Style="{StaticResource RowTitle}"/><TextBlock Text="알림 수신과 재생 결과를 확인합니다." Style="{StaticResource Secondary}"/></StackPanel></ui:CardControl.Header>
+          <Button Command="{Binding OpenLogCommand}"><StackPanel Orientation="Horizontal"><TextBlock Text="열기"/><ui:SymbolIcon Symbol="ChevronRight24" Margin="8,0,0,0"/></StackPanel></Button>
+        </ui:CardControl>
+      </StackPanel>
       <TextBlock Text="{Binding Editor.Message}" Style="{StaticResource Secondary}"/>
     </StackPanel>
   </ScrollViewer>

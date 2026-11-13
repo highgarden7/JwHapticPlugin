@@ -48,6 +48,13 @@ internal static class LayoutChecks
             {
                 string name = page.GetType().Name;
                 page.Resources.MergedDictionaries.Add(app.Resources);
+                if (page is EventLogPage)
+                {
+                    page.Measure(new Size(width - 216, 860)); page.Arrange(new Rect(0, 0, width - 216, 860)); page.UpdateLayout(); Flush();
+                    var grid = Descendants(page).OfType<DataGrid>().Single();
+                    Check(page.Content is Grid && grid.RowHeight == 40 && grid.EnableRowVirtualization && grid.EnableColumnVirtualization && VirtualizingPanel.GetVirtualizationMode(grid) == VirtualizationMode.Recycling && VirtualizingPanel.GetScrollUnit(grid) == ScrollUnit.Pixel, $"{width} diagnostic grid owns scroll / recycling / pixel scroll / 40px rows");
+                    Capture(page, Path.Combine(output, $"{width}-EventLogPage.png")); continue;
+                }
                 var scroll = (ScrollViewer)page.Content; var content = (StackPanel)scroll.Content;
                 void Layout()
                 {
@@ -105,7 +112,7 @@ internal static class LayoutChecks
                 if (page is SettingsPage) Capture(page, Path.Combine(output, $"{width}-SettingsBottom.png"));
             }
         }
-        var shell = new StatusWindow(dispatcher, _ => { }, () => Task.FromResult(true)) { Left = -30000, Top = 0, ShowInTaskbar = false, ShowActivated = false };
+        var shell = new StatusWindow(dispatcher, _ => { }, () => Task.FromResult(true), persistDiagnosticFilters: false) { Left = -30000, Top = 0, ShowInTaskbar = false, ShowActivated = false };
         Check(shell.MinWidth == 900 && shell.MinHeight == 640, "minimum window size 900x640");
         shell.Show(); Flush(); shell.UpdateLayout();
         Descendants(shell).OfType<Wpf.Ui.Controls.NavigationViewContentPresenter>().Single().TransitionDuration = 0;
@@ -113,6 +120,12 @@ internal static class LayoutChecks
         shell.ViewModel.Home.Update(new("connected", rows, 12.3, 35.1, 100, 2, "Default", "Code.exe", false), true, config);
         shell.ViewModel.EventLog.Update(rows);
         var navigation = (Wpf.Ui.Controls.NavigationView)shell.FindName("Navigation");
+        Check(!navigation.MenuItems.OfType<Wpf.Ui.Controls.NavigationViewItem>().Any(i => i.TargetPageType == typeof(EventLogPage)), "diagnostic log removed from sidebar");
+        navigation.Navigate(typeof(SettingsPage)); Flush(); shell.ViewModel.Settings.OpenLogCommand.Execute(null); Flush();
+        Check(Descendants(shell).OfType<EventLogPage>().Any(), "settings opens independent diagnostics page");
+        shell.ViewModel.EventLog.BackCommand.Execute(null); Flush(); Check(Descendants(shell).OfType<SettingsPage>().Any(), "diagnostics back returns to settings");
+        shell.ViewModel.Integrations.Sources[1].RecentCommand.Execute(null); Flush();
+        Check(shell.ViewModel.EventLog.Sources.Single(f => f.Name == "codex").Selected && shell.ViewModel.EventLog.Sources.Count(f => f.Selected) == 1, "recent source opens filtered diagnostics");
         foreach (int width in new[] { 1600, 1100, 900 })
         {
             shell.Width = width; shell.Height = width == 900 ? 640 : 900; Flush(); shell.UpdateLayout();
