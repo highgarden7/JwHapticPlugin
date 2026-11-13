@@ -16,7 +16,7 @@ internal static class BundleSetup
         foreach (string path in new[] { "App/JwHapticMapper.exe", "App/JwHapticMapper.runtimeconfig.json", "Setup/Start-JwHaptic.exe", "Bootstrap.ps1", "START-JwHaptic.cmd", "Plugin/JwHaptic_1_0.lplug4", "Preset/config.json" })
             if (!File.Exists(Path.Combine(root, path))) throw new FileNotFoundException("ZIP 파일을 먼저 모두 압축 해제해 주세요.", path);
         var preset = AppConfig.Parse(File.ReadAllText(Path.Combine(root, "Preset/config.json")), out bool migrated);
-        if (preset.Version != 3) throw new InvalidDataException("v2 또는 v3 프리셋이 필요합니다.");
+        if (preset.Version != 4) throw new InvalidDataException("v2/v3/v4 프리셋이 필요합니다.");
         using var runtime = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "App/JwHapticMapper.runtimeconfig.json")));
         var options = runtime.RootElement.GetProperty("runtimeOptions");
         if (options.TryGetProperty("includedFrameworks", out _) || !options.GetProperty("frameworks").EnumerateArray().Any(f => f.GetProperty("name").GetString() == "Microsoft.WindowsDesktop.App")) throw new InvalidDataException(".NET Desktop Runtime 외부 설치형 빌드가 아닙니다.");

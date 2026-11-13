@@ -5,8 +5,8 @@ using System.Text.Json;
 using JwHapticMapper.Config;
 namespace JwHapticMapper.Agents;
 
-public enum AgentEventKind { Unknown, AgentDone, AgentQuestion, AgentApproval, AgentIdle, AgentSubagentDone }
-public sealed record AgentEvent(AgentEventKind Kind, string Source, string SessionId, string Cwd, string Project, string HookEvent, DateTimeOffset ReceivedAt, string ToolName = "");
+public enum AgentEventKind { Unknown, AgentDone, AgentQuestion, AgentApproval, AgentIdle, AgentSubagentDone, Raw }
+public sealed record AgentEvent(AgentEventKind Kind, string Source, string SessionId, string Cwd, string Project, string HookEvent, DateTimeOffset ReceivedAt, string ToolName = "", string? AppliedMapping = null);
 public static class AgentEventClassifier
 {
     public const string CodexQuestionMatcher = @"(^|__)(request_user_input|request_user_input_async)$";
@@ -33,6 +33,7 @@ public static class AgentEventClassifier
             "Stop" => (codexMode == CodexQuestionDetection.heuristic || codexMode == CodexQuestionDetection.auto && !codexToolObserved) && IsQuestion(message, questionEndings) ? AgentEventKind.AgentQuestion : AgentEventKind.AgentDone,
             _ => AgentEventKind.Unknown
         };
+        if (kind == AgentEventKind.Unknown && AgentEventCatalog.Raw.Any(e => e.HookName == hook && e.Sources.Contains(source))) kind = AgentEventKind.Raw;
         string project = cwd.Replace('\\', '/').TrimEnd('/').Split('/').LastOrDefault() ?? "";
         return new(kind, source, session, cwd, project, hook, receivedAt ?? DateTimeOffset.UtcNow, Text(root, "tool_name"));
     }
@@ -58,13 +59,15 @@ public static class AgentEventClassifier
 public sealed class AgentDuplicateFilter
 {
     private readonly Dictionary<string, (DateTimeOffset Attention, DateTimeOffset? Question)> _attention = new();
-    public bool ShouldDrop(AgentEvent input)
+    public bool ShouldDrop(AgentEvent input, AgentDedupeOptions? options = null)
     {
-        foreach (string key in _attention.Where(p => input.ReceivedAt - p.Value.Attention > TimeSpan.FromSeconds(4)).Select(p => p.Key).ToArray()) _attention.Remove(key);
+        options ??= new();
+        if (!options.Enabled) { _attention.Clear(); return false; }
+        foreach (string key in _attention.Where(p => input.ReceivedAt - p.Value.Attention > TimeSpan.FromMilliseconds(Math.Max(options.AttentionMs, options.CodexQuestionMs) + 1000)).Select(p => p.Key).ToArray()) _attention.Remove(key);
         if (input.SessionId.Length == 0) return false;
         string id = input.Source + ":" + input.SessionId;
         if (input.Kind is AgentEventKind.AgentQuestion or AgentEventKind.AgentApproval)
         { if (_attention.Count >= 4096) _attention.Clear(); _attention.TryGetValue(id, out var previous); _attention[id] = (input.ReceivedAt, input.Kind == AgentEventKind.AgentQuestion ? input.ReceivedAt : previous.Question); return false; }
-        return input.Kind == AgentEventKind.AgentDone && _attention.TryGetValue(id, out var before) && input.ReceivedAt >= before.Attention && (input.ReceivedAt - before.Attention <= TimeSpan.FromMilliseconds(1500) || input.Source == "codex" && before.Question is DateTimeOffset question && input.ReceivedAt >= question && input.ReceivedAt - question <= TimeSpan.FromSeconds(3));
+        return input.Kind == AgentEventKind.AgentDone && _attention.TryGetValue(id, out var before) && input.ReceivedAt >= before.Attention && (options.AttentionMs > 0 && input.ReceivedAt - before.Attention <= TimeSpan.FromMilliseconds(options.AttentionMs) || options.CodexQuestionMs > 0 && input.Source == "codex" && before.Question is DateTimeOffset question && input.ReceivedAt >= question && input.ReceivedAt - question <= TimeSpan.FromMilliseconds(options.CodexQuestionMs));
     }
 }

@@ -118,51 +118,6 @@
         </ui:CardControl>
       </StackPanel>
       <StackPanel Margin="0,0,0,24">
-        <TextBlock Text="에이전트 알림" Style="{StaticResource SectionTitle}"/>
-        <ui:CardControl Style="{StaticResource GroupRow}" CornerRadius="12,12,0,0">
-          <ui:CardControl.Header>
-            <StackPanel>
-              <TextBlock Text="Codex 질문 감지" Style="{StaticResource RowTitle}"/>
-              <TextBlock Text="auto: 도구 이벤트 확인 전에는 휴리스틱, 확인 후에는 도구 감지. tool: 도구만, heuristic: 문장만, off: 끔." Style="{StaticResource Secondary}" Margin="0,4,0,0"/>
-            </StackPanel>
-          </ui:CardControl.Header>
-          <ComboBox ItemsSource="{Binding CodexModes}" SelectedItem="{Binding CodexDetection}" Width="220"/>
-        </ui:CardControl>
-        <ui:CardControl Style="{StaticResource GroupRow}" CornerRadius="0">
-          <ui:CardControl.Header>
-            <StackPanel>
-              <TextBlock Text="포그라운드면 무시할 프로세스" Style="{StaticResource RowTitle}"/>
-              <TextBlock Text="프로세스 이름을 쉼표로 구분합니다." Style="{StaticResource Secondary}" Margin="0,4,0,0"/>
-            </StackPanel>
-          </ui:CardControl.Header>
-          <TextBox Text="{Binding AgentProcesses, UpdateSourceTrigger=PropertyChanged}" Width="220" TextWrapping="Wrap"/>
-        </ui:CardControl>
-        <ui:CardControl Style="{StaticResource GroupRow}" CornerRadius="0">
-          <ui:CardControl.Header>
-            <StackPanel>
-              <TextBlock Text="최근 입력 기준" Style="{StaticResource RowTitle}"/>
-              <TextBlock Text="마지막 키보드·마우스 입력 이후의 시간입니다." Style="{StaticResource Secondary}" Margin="0,4,0,0"/>
-            </StackPanel>
-          </ui:CardControl.Header>
-          <StackPanel>
-            <StackPanel Orientation="Horizontal">
-              <TextBox Style="{StaticResource NumberInput}" Text="{Binding AgentActiveSeconds, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="최근 입력 기준"/>
-              <TextBlock Text="초" Style="{StaticResource UnitLabel}"/>
-            </StackPanel>
-            <TextBlock Text="0–3600 초" Style="{StaticResource RangeText}"/>
-          </StackPanel>
-        </ui:CardControl>
-        <ui:CardControl Style="{StaticResource GroupRow}" CornerRadius="0,0,12,12">
-          <ui:CardControl.Header>
-            <StackPanel>
-              <TextBlock Text="질문으로 판단할 문장 끝 표현" Style="{StaticResource RowTitle}"/>
-              <TextBlock Text="한 줄에 하나씩 입력합니다. 코드 블록을 제외한 마지막 문장의 물음표와 끝 표현을 확인합니다." Style="{StaticResource Secondary}" Margin="0,4,0,0"/>
-            </StackPanel>
-          </ui:CardControl.Header>
-          <TextBox Text="{Binding QuestionEndings, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" Width="220" Height="130" VerticalScrollBarVisibility="Auto"/>
-        </ui:CardControl>
-      </StackPanel>
-      <StackPanel Margin="0,0,0,24">
         <TextBlock Text="연결" Style="{StaticResource SectionTitle}"/>
         <ui:CardControl Style="{StaticResource GroupRow}" CornerRadius="12">
           <ui:CardControl.Header>

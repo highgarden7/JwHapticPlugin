@@ -7,17 +7,20 @@ using System.Text.Json.Nodes;
 
 namespace JwHapticMapper.Agents;
 
-public sealed record HookChangePlan(string Source, string Path, string? Before, string After, string ForwardPath, string? ForwardBefore, bool Install)
+public sealed record HookChangePlan(string Source, string Path, string? Before, string After, string ForwardPath, string? ForwardBefore, bool Install, string ForwardAfter = HookInstaller.ForwardScript)
 {
-    public string Preview => $"{Path}\n수정 전 타임스탬프 백업을 만듭니다. 다른 설정/hook은 보존합니다.\n\n변경 전 JSON:\n{Before ?? "(파일 없음)"}\n\n변경 후 JSON:\n{After}\n\n전달 스크립트: {ForwardPath}\n" + (Install ? HookInstaller.ForwardScript : "설정의 JwHapticMapper 항목만 제거합니다. 공용 전달 스크립트는 보존합니다.");
+    public string Preview => $"{Path}\n수정 전 타임스탬프 백업을 만듭니다. 다른 설정/hook은 보존합니다.\n\n변경 전 JSON:\n{Before ?? "(파일 없음)"}\n\n변경 후 JSON:\n{After}\n\n전달 스크립트: {ForwardPath}\n" + (Install ? ForwardAfter : "설정의 JwHapticMapper 항목만 제거합니다. 공용 전달 스크립트는 보존합니다.");
 }
 public sealed class HookInstaller
 {
     public const string Marker = "JwHapticMapper:agent-hooks:v1";
     private readonly string _home, _forward;
+    private readonly string _forwardScript;
     private static readonly JsonSerializerOptions Pretty = new() { WriteIndented = true };
-    public HookInstaller(string? home = null, string? forwardFolder = null)
+    public HookInstaller(string? home = null, string? forwardFolder = null, int port = 47801)
     {
+        if (port is < 1 or > 65535) throw new ArgumentOutOfRangeException(nameof(port));
+        _forwardScript = ForwardScript.Replace("http://127.0.0.1:47801", "http://127.0.0.1:" + port.ToString(System.Globalization.CultureInfo.InvariantCulture));
         _home = home ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         _forward = System.IO.Path.Combine(forwardFolder ?? System.IO.Path.Combine(Config.AppConfig.Folder, "Hooks"), "JwHapticMapper-forward.ps1");
     }
@@ -35,7 +38,7 @@ public sealed class HookInstaller
         string encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(call));
         return "cmd.exe /d /s /c \"powershell.exe -NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -EncodedCommand " + encoded + " >nul 2>&1 & rem " + Marker + "\"";
     }
-    public HookChangePlan Plan(string source, bool install)
+    public HookChangePlan Plan(string source, bool install, Config.AgentMappings? mappings = null)
     {
         string path = ConfigPath(source); string? before = File.Exists(path) ? File.ReadAllText(path) : null;
         var root = before == null ? new JsonObject() : JsonNode.Parse(before) as JsonObject ?? throw new JsonException("Hook settings must be a JSON object");
@@ -56,7 +59,8 @@ public sealed class HookInstaller
         }
         if (install)
         {
-            foreach (string ev in source == "claude" ? new[] { "Stop", "Notification", "PreToolUse", "SubagentStop" } : new[] { "Stop", "PermissionRequest", "PreToolUse" })
+            var events = (source == "claude" ? new[] { "Stop", "Notification", "PreToolUse", "SubagentStop" } : new[] { "Stop", "PermissionRequest", "PreToolUse" }).Concat(Config.AgentEventCatalog.Raw.Where(e => e.Supports(source) && mappings?.For(source).TryGetValue(e.Key, out var entry) == true && entry.Mode != Config.AgentMappingMode.off && (entry.Mode == Config.AgentMappingMode.custom && entry.Action != null || entry.Conditions.Count > 0)).Select(e => e.HookName)).Distinct();
+            foreach (string ev in events)
             {
                 var handler = new JsonObject { ["type"] = "command", ["command"] = Command(source), ["timeout"] = 3 };
                 if (source == "claude") handler["shell"] = "powershell";
@@ -68,14 +72,14 @@ public sealed class HookInstaller
             }
         }
         string after = JsonNode.DeepEquals(original, root) && before != null ? before : root.ToJsonString(Pretty);
-        return new(source, path, before, after, _forward, File.Exists(_forward) ? File.ReadAllText(_forward) : null, install);
+        return new(source, path, before, after, _forward, File.Exists(_forward) ? File.ReadAllText(_forward) : null, install, _forwardScript);
     }
     public void Apply(HookChangePlan plan)
     {
-        if (plan.Path != ConfigPath(plan.Source) || plan.ForwardPath != _forward) throw new InvalidOperationException("Unexpected hook plan paths");
+        if (plan.Path != ConfigPath(plan.Source) || plan.ForwardPath != _forward || plan.ForwardAfter != _forwardScript) throw new InvalidOperationException("Unexpected hook plan paths/script");
         string? current = File.Exists(plan.Path) ? File.ReadAllText(plan.Path) : null;
         if (current != plan.Before || (File.Exists(_forward) ? File.ReadAllText(_forward) : null) != plan.ForwardBefore) throw new IOException("미리보기 이후 파일이 변경되었습니다. 다시 미리보기를 열어주세요.");
-        if (plan.Install && plan.ForwardBefore != ForwardScript) WriteBackedUp(_forward, ForwardScript);
+        if (plan.Install && plan.ForwardBefore != _forwardScript) WriteBackedUp(_forward, _forwardScript);
         if (plan.Before != plan.After) WriteBackedUp(plan.Path, plan.After);
     }
     private static void WriteBackedUp(string path, string text)

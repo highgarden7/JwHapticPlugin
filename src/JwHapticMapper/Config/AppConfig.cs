@@ -60,8 +60,9 @@ public sealed class Profile
 }
 public sealed class AppConfig
 {
-    public int Version { get; set; } = 3;
+    public int Version { get; set; } = 4;
     public AgentSettings Agents { get; set; } = new();
+    public AgentMappings AgentMappings { get; set; } = new();
     public bool Enabled { get; set; } = true;
     public List<Profile> Profiles { get; set; } = new();
     public bool FullscreenAutoDisable { get; set; } = true;
@@ -80,7 +81,7 @@ public sealed class AppConfig
         {
             Trigger = new() { Type = t }, Action = new() { Waveform = t == TriggerType.RightDown ? "damp_collision" : "subtle_collision" },
             Enabled = t is TriggerType.LeftDown or TriggerType.LeftUp or TriggerType.RightDown or TriggerType.WheelUp or TriggerType.WheelDown
-        }).Concat(AgentDefaults()).ToList() } }
+        }).ToList() } }
     };
     public static IEnumerable<Rule> AgentDefaults()
     {
@@ -93,7 +94,7 @@ public sealed class AppConfig
         using var document = JsonDocument.Parse(json);
         var root = document.RootElement;
         int originalVersion = root.TryGetProperty("version", out var version) ? version.GetInt32() : 1;
-        migrated = originalVersion is 1 or 2;
+        migrated = originalVersion is 1 or 2 or 3;
         AppConfig config;
         if (originalVersion == 1)
         {
@@ -107,8 +108,10 @@ public sealed class AppConfig
         else config = JsonSerializer.Deserialize<AppConfig>(json, Options) ?? throw new JsonException("Empty config");
         if (migrated)
         {
-            config.Version = 3;
-            foreach (var rule in AgentDefaults()) if (!config.Default.Rules.Any(r => r.Trigger.Type == rule.Trigger.Type)) config.Default.Rules.Add(rule);
+            if (originalVersion is 1 or 2)
+                foreach (var rule in AgentDefaults()) if (!config.Default.Rules.Any(r => r.Trigger.Type == rule.Trigger.Type)) config.Default.Rules.Add(rule);
+            config.AgentMappings = AgentMappings.FromV3(config, root);
+            config.Version = 4;
         }
         config.Validate(); return config;
     }
@@ -124,7 +127,7 @@ public sealed class AppConfig
             string backup = Path.Combine(folder, $"config.v{oldVersion}.bak");
             if (File.Exists(backup)) backup += "-" + DateTime.Now.ToString("yyyyMMdd-HHmmss-fff") + "-" + Guid.NewGuid().ToString("N")[..6];
             File.Copy(path, backup);
-            config.Save(folder); AppLog.Write($"Migrated v{oldVersion} config to v3; original retained as {backup}");
+            config.Save(folder); AppLog.Write($"Migrated v{oldVersion} config to v4; original retained as {backup}");
         }
         return config;
     }
@@ -143,8 +146,9 @@ public sealed class AppConfig
     }
     public void Validate(IReadOnlyCollection<string>? waveforms = null)
     {
-        if (Version != 3 || Profiles == null || Profiles.Count is < 1 or > 64 || Profiles.Any(p => p == null) || Profiles.Count(p => p.Match == null) != 1) throw new JsonException("Exactly one Default profile required (version 3)");
-        if (Agents == null || !Enum.IsDefined(Agents.CodexQuestionDetection) || Agents.QuestionEndings == null || Agents.QuestionEndings.Count > 100 || Agents.QuestionEndings.Any(s => string.IsNullOrWhiteSpace(s) || s.Length > 100) || Agents.ForegroundProcesses == null || Agents.ForegroundProcesses.Any(string.IsNullOrWhiteSpace) || Agents.ActiveInputSeconds is < 0 or > 3600) throw new JsonException("Invalid agent settings");
+        if (Version != 4 || Profiles == null || Profiles.Count is < 1 or > 64 || Profiles.Any(p => p == null) || Profiles.Count(p => p.Match == null) != 1) throw new JsonException("Exactly one Default profile required (version 4)");
+        if (Agents == null || !Enum.IsDefined(Agents.CodexQuestionDetection) || Agents.QuestionEndings == null || Agents.QuestionEndings.Count > 100 || Agents.QuestionEndings.Any(s => string.IsNullOrWhiteSpace(s) || s.Length > 100) || AgentMappings == null) throw new JsonException("Invalid agent settings");
+        AgentMappings.Validate();
         if (Default.Name != "Default" || Profiles.Any(p => string.IsNullOrWhiteSpace(p.Name)) || Profiles.GroupBy(p => p.Name, StringComparer.OrdinalIgnoreCase).Any(g => g.Count() > 1)) throw new JsonException("Profile names must be unique; unmatched profile must be named Default");
         var processes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var p in Profiles)
@@ -156,9 +160,8 @@ public sealed class AppConfig
             foreach (var r in p.Rules)
             {
                 if (r == null || r.Trigger == null || r.Trigger.Modifiers == null || !Enum.IsDefined(r.Trigger.Type) || r.Trigger.Modifiers.Any(m => !Enum.IsDefined(m)) || r.Trigger.Modifiers.Distinct().Count() != r.Trigger.Modifiers.Count || !keys.Add(r.Trigger.Key) || r.MinIntervalMs is < 0 or > 60000) throw new JsonException("Invalid or duplicate trigger/modifiers; interval must be 0–60000");
-                if (!Enum.IsDefined(r.Trigger.Source) || r.Trigger.IsAgent && (r.Trigger.Modifiers.Count != 0 || p.Match != null)) throw new JsonException("Agent rules belong to Default and cannot use keyboard modifiers");
-                // Unknown agent waveforms remain configured but are disabled at runtime against /waveforms.
-                ValidateAction(r.Action, r.Trigger.IsAgent ? 10000 : Default.SequenceMaxMs, r.Trigger.IsAgent ? null : waveforms);
+                if (!Enum.IsDefined(r.Trigger.Source) || r.Trigger.IsAgent) throw new JsonException("Agent mappings belong in agentMappings, not mouse rules");
+                ValidateAction(r.Action, Default.SequenceMaxMs, waveforms);
             }
         }
     }
@@ -173,6 +176,4 @@ public sealed class AgentSettings
 {
     public CodexQuestionDetection CodexQuestionDetection { get; set; } = CodexQuestionDetection.auto;
     public List<string> QuestionEndings { get; set; } = new() { "할까요?", "할까요", "인가요", "인가요?", "주세요", "주시겠어요", "하시겠습니까", "할래요" };
-    public List<string> ForegroundProcesses { get; set; } = new() { "Code.exe", "WindowsTerminal.exe" };
-    public int ActiveInputSeconds { get; set; } = 10;
 }

@@ -79,6 +79,15 @@
                   </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
+              <DataGridTextColumn Header="적용된 매핑" Binding="{Binding AppliedMapping}" Width="160">
+                <DataGridTextColumn.ElementStyle>
+                  <Style TargetType="TextBlock" BasedOn="{StaticResource Secondary}">
+                    <Setter Property="TextWrapping" Value="NoWrap"/>
+                    <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                    <Setter Property="ToolTip" Value="{Binding AppliedMapping}"/>
+                  </Style>
+                </DataGridTextColumn.ElementStyle>
+              </DataGridTextColumn>
               <DataGridTextColumn Header="Source" Binding="{Binding AgentSourceLabel}" Width="85"/>
               <DataGridTextColumn Header="프로젝트" Binding="{Binding Project}" Width="120"/>
               <DataGridTextColumn Header="분류" Binding="{Binding Classification}" Width="140"/>

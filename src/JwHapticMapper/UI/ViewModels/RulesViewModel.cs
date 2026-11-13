@@ -15,7 +15,7 @@ public sealed class RulesViewModel : ObservableObject
     public ProfileViewModel? SelectedProfile { get => _selected; set { if (Set(ref _selected, value)) { MenuOpen = false; Regroup(); } } }
     public bool MenuOpen { get => _menuOpen; set => Set(ref _menuOpen, value); }
     public string Foreground { get => _foreground; set => Set(ref _foreground, value); }
-    public RuleGroup[] Groups => SelectedProfile == null ? Array.Empty<RuleGroup>() : new[] { "클릭", "휠", "제스처", "에이전트" }.Select(n => new RuleGroup(n, SelectedProfile.Rules.Where(r => r.Group == n).ToArray())).Where(g => g.Rules.Length > 0).ToArray();
+    public RuleGroup[] Groups => SelectedProfile == null ? Array.Empty<RuleGroup>() : new[] { "클릭", "휠", "제스처" }.Select(n => new RuleGroup(n, SelectedProfile.Rules.Where(r => r.Group == n).ToArray())).Where(g => g.Rules.Length > 0).ToArray();
     public RelayCommand SelectProfileCommand { get; }
     public RelayCommand AddProfileCommand { get; }
     public RelayCommand CaptureCommand { get; }

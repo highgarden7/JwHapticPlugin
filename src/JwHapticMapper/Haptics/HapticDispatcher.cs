@@ -13,7 +13,7 @@ using JwHapticMapper.Input;
 using JwHapticMapper.Agents;
 namespace JwHapticMapper.Haptics;
 
-public sealed record EventResult(string Event, string Waveform, double? LatencyMs, string Result, string Profile, string? Source = null, string? Project = null, string? Classification = null, string? HookEvent = null, string? ToolName = null);
+public sealed record EventResult(string Event, string Waveform, double? LatencyMs, string Result, string Profile, string? Source = null, string? Project = null, string? Classification = null, string? HookEvent = null, string? ToolName = null, string? AppliedMapping = null);
 public sealed record StatusSnapshot(string Connection, EventResult[] Recent, double Average, double Maximum, int Samples, long Dropped, string Profile, string Process, bool Paused);
 public sealed class HapticDispatcher
 {
@@ -62,9 +62,11 @@ public sealed class HapticDispatcher
     }
     private void Record(string trigger, string waveform, double? latency, string result, string profile, AgentEvent? agent = null)
     {
+        string? mapping = agent == null ? null : agent.AppliedMapping ?? AgentMappingResolver.Resolve(Volatile.Read(ref _config).AgentMappings, agent).Origin;
+        if (agent?.Kind == AgentEventKind.Raw) trigger = "raw." + agent.HookEvent;
         lock (_gate)
         {
-            _recent.Enqueue(new(trigger, waveform, latency, result, profile, agent?.Source, agent?.Project, agent?.Kind.ToString(), agent?.HookEvent, agent?.ToolName)); while (_recent.Count > 200) _recent.Dequeue();
+            _recent.Enqueue(new(trigger, waveform, latency, result, profile, agent?.Source, agent?.Project, agent?.Kind.ToString(), agent?.HookEvent, agent?.ToolName, mapping)); while (_recent.Count > 200) _recent.Dequeue();
             if (latency.HasValue) { _latencies.Enqueue(latency.Value); while (_latencies.Count > 100) _latencies.Dequeue(); }
         }
     }
@@ -91,7 +93,7 @@ public sealed class HapticDispatcher
                     lock (_gate)
                     {
                         _waveforms = names; _missing.Clear();
-                        foreach (var name in Volatile.Read(ref _config).Profiles.SelectMany(p => p.Rules).SelectMany(r => r.Action.Waveforms).Distinct())
+                        foreach (var name in Volatile.Read(ref _config).Profiles.SelectMany(p => p.Rules).Select(r => r.Action).Concat(Volatile.Read(ref _config).AgentMappings.Actions).SelectMany(a => a.Waveforms).Distinct())
                             if (!names.Contains(name)) { _missing.Add(name); AppLog.Write($"WARNING: unknown waveform '{name}'; related rules disabled"); }
                     }
                     Volatile.Write(ref _connected, 1);
@@ -159,23 +161,21 @@ public sealed class HapticDispatcher
         catch (OperationCanceledException) when (token.IsCancellationRequested) { CountDropped(); Record(trigger, "sequence", null, "dropped", profile, agent); }
         catch (Exception ex) { Volatile.Write(ref _connected, 0); Record(trigger, action.Waveform ?? "sequence", null, "error", profile, agent); AppLog.Write("Haptic request failed", ex); }
     }
-    public static Rule? ResolveAgent(AppConfig config, AgentEvent input)
-    {
-        if (!Enum.TryParse<TriggerType>(input.Kind.ToString(), out var trigger) || !Enum.TryParse<AgentSource>(input.Source, out var source) || source == AgentSource.any) return null;
-        return config.Default.Rules.FirstOrDefault(r => r.Trigger.Type == trigger && r.Trigger.Source == source) ?? config.Default.Rules.FirstOrDefault(r => r.Trigger.Type == trigger && r.Trigger.Source == AgentSource.any);
-    }
     private bool IgnoreAgent(AppConfig config, Rule rule)
     {
         if (!rule.Trigger.IgnoreWhenForeground) return false;
-        try { var state = _agentForeground(); return state.IdleSeconds <= config.Agents.ActiveInputSeconds && config.Agents.ForegroundProcesses.Contains(state.ProcessName, StringComparer.OrdinalIgnoreCase); }
+        try { var state = _agentForeground(); var options = config.AgentMappings.Options.SuppressWhenForeground; return state.IdleSeconds <= options.ActiveInputSeconds && options.ProcessNames.Contains(state.ProcessName, StringComparer.OrdinalIgnoreCase); }
         catch (Exception ex) { AppLog.Write("Agent foreground check failed", ex); return false; }
     }
     private void DispatchAgent(AgentEvent input, AppConfig config, ForegroundContext context, long epoch, CancellationToken token)
     {
-        var rule = ResolveAgent(config, input); string waveform = rule?.Action.Waveform ?? "sequence";
-        if (!Enabled || rule?.Enabled != true || !Available(rule.Action) || IgnoreAgent(config, rule)) { Record(input.Kind.ToString(), waveform, null, "disabled", "Default", input); return; }
+        var mapping = AgentMappingResolver.Resolve(config.AgentMappings, input);
+        input = input with { AppliedMapping = mapping.Origin };
+        var rule = new Rule { Action = mapping.Action ?? new(), Enabled = mapping.Enabled, MinIntervalMs = mapping.MinIntervalMs, Trigger = new() { IgnoreWhenForeground = mapping.SuppressWhenForeground } };
+        string waveform = mapping.Action?.Waveform ?? (mapping.Enabled ? "sequence" : "—");
+        if (!Enabled || !rule.Enabled || !Available(rule.Action) || IgnoreAgent(config, rule)) { Record(input.Kind.ToString(), waveform, null, "disabled", "Default", input); return; }
         if (Volatile.Read(ref _connected) != 1) { Record(input.Kind.ToString(), waveform, null, "error", "Default", input); return; }
-        string key = "agent/" + rule.Trigger.Key;
+        string key = "agent/" + input.Source + "/" + mapping.EventKey;
         if (_last.TryGetValue(key, out long last) && Stopwatch.GetElapsedTime(last).TotalMilliseconds < rule.MinIntervalMs) { Record(input.Kind.ToString(), waveform, null, "throttled", "Default", input); return; }
         _last[key] = Stopwatch.GetTimestamp();
         long timestamp = Stopwatch.GetTimestamp() - (long)(Math.Max(0, (DateTimeOffset.UtcNow - input.ReceivedAt).TotalSeconds) * Stopwatch.Frequency);

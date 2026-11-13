@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "agents": {
     "codexQuestionDetection": "auto",
     "questionEndings": [
@@ -11,12 +11,52 @@
       "\uC8FC\uC2DC\uACA0\uC5B4\uC694",
       "\uD558\uC2DC\uACA0\uC2B5\uB2C8\uAE4C",
       "\uD560\uB798\uC694"
-    ],
-    "foregroundProcesses": [
-      "Code.exe",
-      "WindowsTerminal.exe"
-    ],
-    "activeInputSeconds": 10
+    ]
+  },
+  "agentMappings": {
+    "common": {
+      "approval": {
+        "waveform": "ringing"
+      },
+      "question": {
+        "sequence": [
+          {
+            "waveform": "knock"
+          },
+          {
+            "delayMs": 120
+          },
+          {
+            "waveform": "knock"
+          }
+        ]
+      },
+      "stop": {
+        "waveform": "damp_state_change"
+      },
+      "idle": {
+        "waveform": "knock"
+      },
+      "subagentStop": null
+    },
+    "claude": {},
+    "codex": {},
+    "options": {
+      "suppressWhenForeground": {
+        "enabled": false,
+        "processNames": [
+          "Code.exe",
+          "WindowsTerminal.exe"
+        ],
+        "activeInputSeconds": 10
+      },
+      "dedupe": {
+        "enabled": true,
+        "attentionMs": 1500,
+        "codexQuestionMs": 3000
+      },
+      "ruleOptions": {}
+    }
   },
   "enabled": true,
   "profiles": [
@@ -193,81 +233,6 @@
           },
           "enabled": false,
           "minIntervalMs": 30
-        },
-        {
-          "trigger": {
-            "type": "AgentDone",
-            "modifiers": [],
-            "source": "any",
-            "ignoreWhenForeground": false
-          },
-          "action": {
-            "waveform": "damp_state_change"
-          },
-          "enabled": true,
-          "minIntervalMs": 300
-        },
-        {
-          "trigger": {
-            "type": "AgentQuestion",
-            "modifiers": [],
-            "source": "any",
-            "ignoreWhenForeground": false
-          },
-          "action": {
-            "sequence": [
-              {
-                "waveform": "knock"
-              },
-              {
-                "delayMs": 120
-              },
-              {
-                "waveform": "knock"
-              }
-            ]
-          },
-          "enabled": true,
-          "minIntervalMs": 300
-        },
-        {
-          "trigger": {
-            "type": "AgentApproval",
-            "modifiers": [],
-            "source": "any",
-            "ignoreWhenForeground": false
-          },
-          "action": {
-            "waveform": "ringing"
-          },
-          "enabled": true,
-          "minIntervalMs": 300
-        },
-        {
-          "trigger": {
-            "type": "AgentIdle",
-            "modifiers": [],
-            "source": "any",
-            "ignoreWhenForeground": false
-          },
-          "action": {
-            "waveform": "knock"
-          },
-          "enabled": true,
-          "minIntervalMs": 300
-        },
-        {
-          "trigger": {
-            "type": "AgentSubagentDone",
-            "modifiers": [],
-            "source": "any",
-            "ignoreWhenForeground": false
-          },
-          "action": {
-            "waveform": "completed"
-          },
-          "enabled": false,
-          "minIntervalMs": 300
         }
       ],
       "wheel": {

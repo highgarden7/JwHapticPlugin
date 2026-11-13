@@ -17,6 +17,7 @@ public sealed class EditorWorkspace : ObservableObject
     public ObservableCollection<string> Waveforms { get; } = new();
     public RulesViewModel Rules { get; }
     public SettingsViewModel Settings { get; }
+    public AgentMappingEditorViewModel AgentMappings { get; }
     public bool Dirty { get => _dirty; private set { if (Set(ref _dirty, value)) SaveCommand.Refresh(); } }
     public string Message { get => _message; set => Set(ref _message, value); }
     public RelayCommand SaveCommand { get; }
@@ -25,11 +26,11 @@ public sealed class EditorWorkspace : ObservableObject
     {
         _dispatcher = dispatcher;
         SaveCommand = new(Save, () => Dirty); RevertCommand = new(Reload);
-        Rules = new(this); Settings = new(this, reconnect); Reload();
+        Rules = new(this); Settings = new(this, reconnect); AgentMappings = new(this); Reload();
     }
     private AppConfig Compose()
     {
-        var config = new AppConfig { Enabled = _dispatcher.Enabled, Profiles = Rules.Profiles.Select(p => p.ToProfile()).ToList() };
+        var config = new AppConfig { Enabled = _dispatcher.Enabled, Profiles = Rules.Profiles.Select(p => p.ToProfile()).ToList(), AgentMappings = AgentMappings.ToMappings() };
         Settings.Apply(config); return config;
     }
     private static string Fingerprint(AppConfig config) { var copy = AppConfig.Clone(config); copy.Enabled = true; return JsonSerializer.Serialize(copy, AppConfig.Options); }
@@ -48,8 +49,8 @@ public sealed class EditorWorkspace : ObservableObject
     public void Reload()
     {
         _loading = true;
-        var config = _dispatcher.ConfigSnapshot(); Rules.Load(config); Settings.Load(config);
-        _baseline = Fingerprint(config); _loading = false; Dirty = false; Message = ""; Applied?.Invoke();
+        var config = _dispatcher.ConfigSnapshot(); Rules.Load(config); Settings.Load(config); AgentMappings.Load(config.AgentMappings);
+        _baseline = Fingerprint(Compose()); _loading = false; Dirty = false; Message = ""; Applied?.Invoke();
     }
     private void Save()
     {

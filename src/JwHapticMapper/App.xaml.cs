@@ -59,10 +59,10 @@ public partial class App : Application
             var agentPipeline = new AgentPipeline(_dispatcher);
             _agentServer = new AgentHttpServer(payload => { var input = agentPipeline.Process(payload); _agentServer?.Classified(input); return Task.CompletedTask; }, () => agentPipeline.CodexToolObserved);
             _agentServer.Start();
-            _window = new StatusWindow(_dispatcher, SetEnabled, CheckConnectionAsync, _agentServer, async source =>
+            _window = new StatusWindow(_dispatcher, SetEnabled, CheckConnectionAsync, _agentServer, async request =>
             {
-                using var body = new StringContent(JsonSerializer.Serialize(new { hook_event_name = "Stop", session_id = "JwHapticMapper-test-" + Guid.NewGuid(), cwd = Environment.CurrentDirectory, last_assistant_message = "Sample response ended." }), System.Text.Encoding.UTF8, "application/json");
-                using var response = await _http.PostAsync(AgentHttpServer.Address + "agent/" + source, body, _stop.Token); response.EnsureSuccessStatusCode();
+                using var body = new StringContent(AgentTestSamples.Json(request), System.Text.Encoding.UTF8, "application/json");
+                using var response = await _http.PostAsync(AgentHttpServer.Address + "agent/" + request.Source, body, _stop.Token); response.EnsureSuccessStatusCode();
             });
             _watcher = new ConfigWatcher(config => Dispatcher.InvokeAsync(() =>
             {

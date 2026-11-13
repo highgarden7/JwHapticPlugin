@@ -59,6 +59,7 @@ public sealed class EventRow
     public string Classification => Source.Classification ?? "";
     public string HookEvent => Source.HookEvent ?? "";
     public string ToolName => Source.ToolName ?? "";
+    public string AppliedMapping => Source.AppliedMapping ?? "";
     public InputIcon Icon => InputLabels.Icon(Source.Event);
     public string ColorResource => Result switch { "sent" => "ConnectedBrush", "throttled" => "WarningBrush", "error" => "ErrorBrush", "dropped" => "WarningBrush", _ => "SecondaryBrush" };
 }

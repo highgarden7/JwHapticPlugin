@@ -7,13 +7,16 @@ public sealed class IntegrationsViewModel : ObservableObject
 {
     private readonly AgentHttpServer? _server;
     private readonly Func<bool> _observed;
+    public EditorWorkspace Editor { get; }
+    public AgentMappingEditorViewModel Mappings => Editor.AgentMappings;
     public IntegrationSourceViewModel[] Sources { get; }
     public string ServerState => _server?.State ?? "수신 서버 없음";
-    public IntegrationsViewModel(AgentHttpServer? server, Func<HookChangePlan, bool> confirm, Func<string, Task> sendTest)
+    public IntegrationsViewModel(EditorWorkspace editor, AgentHttpServer? server, Func<HookChangePlan, bool> confirm, Func<AgentTestRequest, Task> sendTest)
     {
+        Editor = editor;
         _server = server; _observed = () => server?.CodexToolObserved == true;
         var installer = new HookInstaller();
-        Sources = new[] { new IntegrationSourceViewModel("claude", installer, confirm, sendTest), new IntegrationSourceViewModel("codex", installer, confirm, sendTest) };
+        Sources = new[] { new IntegrationSourceViewModel("claude", installer, editor, confirm, sendTest), new IntegrationSourceViewModel("codex", installer, editor, confirm, sendTest) };
     }
     public void Refresh(Config.CodexQuestionDetection mode = Config.CodexQuestionDetection.auto)
     {
@@ -31,27 +34,36 @@ public sealed class IntegrationSourceViewModel : ObservableObject
     public string Recent { get; private set; } = "—";
     public string Registration { get; private set; }
     public bool IsCodex => Source == "codex";
+    public AgentMappingSourceViewModel Mapping { get; }
+    public EditorWorkspace Editor { get; }
     public string Detection { get; private set; } = "질문 감지: 미확인(휴리스틱 사용 중)";
     public RelayCommand InstallCommand { get; }
     public RelayCommand RemoveCommand { get; }
     public AsyncCommand TestCommand { get; }
-    public IntegrationSourceViewModel(string source, HookInstaller installer, Func<HookChangePlan, bool> confirm, Func<string, Task> sendTest)
+    public IntegrationSourceViewModel(string source, HookInstaller installer, EditorWorkspace editor, Func<HookChangePlan, bool> confirm, Func<AgentTestRequest, Task> sendTest)
     {
+        Editor = editor; Mapping = editor.AgentMappings.Sources[Array.FindIndex(new[] { "claude", "codex" }, s => s == source)];
         Source = source; ConfigPath = installer.ConfigPath(source); Registration = installer.IsInstalled(source) ? "hook 등록됨" : "hook 미등록";
         void Change(bool install)
         {
             try
             {
-                var plan = installer.Plan(Source, install);
+                if (install && editor.Dirty) { Message = "변경한 매핑을 먼저 저장한 뒤 hook을 설치하세요."; Raise(nameof(Message)); return; }
+                var plan = installer.Plan(Source, install, editor.AgentMappings.ToMappings());
                 if (!confirm(plan)) return;
                 installer.Apply(plan); Registration = installer.IsInstalled(Source) ? "hook 등록됨" : "hook 미등록";
-                Message = install ? "등록했습니다. 새 세션에서 확인하세요. Codex는 /hooks 검토·신뢰가 필요합니다." : "JwHapticMapper 항목만 제거했습니다.";
+                Message = install ? "등록했습니다. 새 세션에서 확인하세요." + (IsCodex ? " Codex는 /hooks 검토·신뢰가 필요합니다." : "") : "JwHapticMapper 항목만 제거했습니다.";
                 Raise(nameof(Message)); Raise(nameof(Registration));
             }
             catch (Exception ex) { Fail(ex); }
         }
         InstallCommand = new(() => Change(true)); RemoveCommand = new(() => Change(false));
-        TestCommand = new(async _ => { await sendTest(Source); Message = "Stop 샘플을 전송했습니다. 이벤트 로그의 응답 종료를 확인하세요. 질문 도구 확인 상태는 바꾸지 않습니다."; Raise(nameof(Message)); }, Fail);
+        TestCommand = new(async _ =>
+        {
+            if (editor.Dirty) { Message = "전체 경로 테스트는 저장된 매핑을 사용합니다. 먼저 저장하세요. 행의 ▶는 초안을 미리 재생합니다."; Raise(nameof(Message)); return; }
+            await sendTest(new(Source, Mapping.TestEventKey, Mapping.TestCwd));
+            Message = "샘플 전송 완료 · 이벤트 로그에서 분류·적용된 매핑·결과를 확인하세요. 질문 도구 확인 상태는 바꾸지 않습니다."; Raise(nameof(Message));
+        }, Fail);
     }
     private void Fail(Exception ex) { Config.AppLog.Write("Hook integration operation failed", ex); Message = ex.Message; Raise(nameof(Message)); }
     public void Refresh(AgentSourceStatus status, bool toolObserved, Config.CodexQuestionDetection mode = Config.CodexQuestionDetection.auto)

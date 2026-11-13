@@ -1,0 +1,112 @@
+<UserControl xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml" xmlns:local="clr-namespace:JwHapticMapper.UI" x:Class="JwHapticMapper.UI.AgentMappingRow">
+  <ui:CardExpander Style="{StaticResource RuleExpander}" CornerRadius="{Binding Corners}" IsExpanded="{Binding Expanded, Mode=TwoWay}" IsEnabled="{Binding Supported}">
+    <ui:CardExpander.Header>
+      <Grid Margin="16,14" MinHeight="36">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*"/>
+          <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+        <Button Command="{Binding ExpandCommand}" Background="Transparent" BorderThickness="0" Padding="0" HorizontalContentAlignment="Stretch" Margin="0,0,8,0">
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="32"/>
+              <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <ContentControl Content="{Binding Icon}" ContentTemplate="{StaticResource InputIconTemplate}" VerticalAlignment="Center"/>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+              <TextBlock Text="{Binding Name}" Style="{StaticResource RowTitle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
+              <TextBlock Text="{Binding Description}" Style="{StaticResource Secondary}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Description}" Margin="0,4,0,0"/>
+            </StackPanel>
+          </Grid>
+        </Button>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Visibility="{Binding Supported, Converter={StaticResource BoolVisibility}}">
+          <ListBox ItemsSource="{Binding Modes}" SelectedValuePath="Mode" SelectedValue="{Binding Mode}" Background="Transparent" BorderThickness="0" Padding="0" Width="210" Margin="0,0,8,0" Visibility="{Binding IsAgentNormalized, Converter={StaticResource BoolVisibility}}">
+            <ListBox.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel Orientation="Horizontal"/>
+              </ItemsPanelTemplate>
+            </ListBox.ItemsPanel>
+            <ListBox.ItemTemplate>
+              <DataTemplate>
+                <TextBlock Text="{Binding Name}" FontSize="12"/>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+          <ContentControl Width="160" Margin="0,0,8,0" Content="{Binding Pattern}" Visibility="{Binding IsCustom, Converter={StaticResource BoolVisibility}}">
+            <ContentControl.ContentTemplate>
+              <DataTemplate>
+                <Grid>
+                  <ComboBox ItemsSource="{Binding Waveforms}" SelectedItem="{Binding Waveform}" Visibility="{Binding IsWaveform, Converter={StaticResource BoolVisibility}}"/>
+                  <ItemsControl ItemsSource="{Binding MiniSteps}" VerticalAlignment="Center" Visibility="{Binding IsSequence, Converter={StaticResource BoolVisibility}}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <WrapPanel/>
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <Border Style="{StaticResource Chip}" Padding="5" Margin="0,0,3,2" ToolTip="{Binding Full}">
+                          <TextBlock Text="{Binding Text}" Style="{StaticResource ChipText}"/>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </Grid>
+              </DataTemplate>
+            </ContentControl.ContentTemplate>
+          </ContentControl>
+          <TextBlock Text="{Binding Summary}" Style="{StaticResource ChipText}" Width="160" Margin="0,0,8,0" VerticalAlignment="Center" ToolTip="{Binding Summary}" Visibility="{Binding ShowInherited, Converter={StaticResource BoolVisibility}}"/>
+          <Button Command="{Binding TestCommand}" Style="{StaticResource GhostButton}" IsEnabled="{Binding CanTest}" ToolTip="이 행의 패턴 미리 재생">
+            <ui:SymbolIcon Symbol="Play24" FontSize="16"/>
+          </Button>
+          <ui:ToggleSwitch MinHeight="36" IsChecked="{Binding Enabled}" Margin="8,0,0,0" VerticalAlignment="Center" Visibility="{Binding ShowToggle, Converter={StaticResource BoolVisibility}}" AutomationProperties.Name="에이전트 패턴 활성"/>
+        </StackPanel>
+      </Grid>
+    </ui:CardExpander.Header>
+    <StackPanel>
+      <local:ActionEditor DataContext="{Binding Pattern}" IsEnabled="{Binding CanEditAction}"/>
+      <StackPanel Visibility="{Binding HasConditions, Converter={StaticResource BoolVisibility}}" Margin="0,16,0,0">
+        <TextBlock Text="프로젝트 조건 · 위에서부터 첫 매칭 적용" Style="{StaticResource SectionTitle}"/>
+        <TextBlock Text="공통 따르기에서도 조건이 우선합니다. 끄기는 조건까지 포함해 알림을 끕니다." Style="{StaticResource Secondary}" Margin="0,0,0,12"/>
+        <ItemsControl ItemsSource="{Binding Conditions}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Border Style="{StaticResource Card}" Padding="16" Margin="0,0,0,8">
+                <StackPanel>
+                  <Grid Margin="0,0,0,16">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*"/>
+                      <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Margin="0,0,16,0">
+                      <TextBlock Text="프로젝트 경로에 포함" Style="{StaticResource Secondary}" Margin="0,0,0,4"/>
+                      <TextBox Text="{Binding CwdContains, UpdateSourceTrigger=PropertyChanged}"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Bottom">
+                      <Button Command="{Binding TestCommand}" Style="{StaticResource GhostButton}" ToolTip="조건 패턴 재생">
+                        <ui:SymbolIcon Symbol="Play24" FontSize="16"/>
+                      </Button>
+                      <Button Command="{Binding UpCommand}" Style="{StaticResource IconButton}" Margin="4,0,0,0" ToolTip="조건 위로">
+                        <ui:SymbolIcon Symbol="ArrowUp24"/>
+                      </Button>
+                      <Button Command="{Binding DownCommand}" Style="{StaticResource IconButton}" Margin="4,0,0,0" ToolTip="조건 아래로">
+                        <ui:SymbolIcon Symbol="ArrowDown24"/>
+                      </Button>
+                      <Button Command="{Binding DeleteCommand}" Style="{StaticResource IconButton}" Margin="4,0,0,0" ToolTip="조건 삭제">
+                        <ui:SymbolIcon Symbol="Delete24"/>
+                      </Button>
+                    </StackPanel>
+                  </Grid>
+                  <local:ActionEditor DataContext="{Binding Pattern}"/>
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Button Command="{Binding AddConditionCommand}" Style="{StaticResource DashedButton}" HorizontalAlignment="Left">
+          <TextBlock Text="+ 프로젝트 조건"/>
+        </Button>
+      </StackPanel>
+    </StackPanel>
+  </ui:CardExpander>
+</UserControl>

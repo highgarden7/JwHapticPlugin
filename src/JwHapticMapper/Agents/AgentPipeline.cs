@@ -25,7 +25,8 @@ public sealed class AgentPipeline
         {
             var root = document.RootElement;
             if (root.ValueKind != JsonValueKind.Object) throw new JsonException("Hook payload must be an object");
-            if (payload.Source == "codex" && AgentEventClassifier.Text(root, "hook_event_name") == "PreToolUse" && AgentEventClassifier.IsCodexQuestionTool(AgentEventClassifier.Text(root, "tool_name")) && !CodexToolObserved)
+            bool synthetic = root.TryGetProperty("jwHapticMapperTest", out var test) && test.ValueKind == JsonValueKind.True;
+            if (!synthetic && payload.Source == "codex" && AgentEventClassifier.Text(root, "hook_event_name") == "PreToolUse" && AgentEventClassifier.IsCodexQuestionTool(AgentEventClassifier.Text(root, "tool_name")) && !CodexToolObserved)
             {
                 System.Threading.Volatile.Write(ref _codexToolObserved, 1);
                 try { System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(_observationPath)!); System.IO.File.WriteAllText(_observationPath + ".tmp", "{\"codexQuestionToolObserved\":true}"); System.IO.File.Move(_observationPath + ".tmp", _observationPath, true); }
@@ -34,12 +35,12 @@ public sealed class AgentPipeline
             if (payload.Source == "claude" && AgentEventClassifier.Text(root, "hook_event_name") == "Stop" && AgentEventClassifier.Text(root, "last_assistant_message").Length == 0)
                 fallback = AgentTranscriptReader.ReadLastAssistant(AgentEventClassifier.Text(root, "transcript_path"));
         }
-        var settings = _dispatcher.ConfigSnapshot().Agents;
+        var config = _dispatcher.ConfigSnapshot(); var settings = config.Agents;
         var input = AgentEventClassifier.Classify(payload.Source, payload.Json, settings.QuestionEndings, fallback, payload.ReceivedAt, settings.CodexQuestionDetection, CodexToolObserved);
         AppLog.Write($"Agent source={input.Source} event={input.Kind} hook={JsonSerializer.Serialize(input.HookEvent)} tool={JsonSerializer.Serialize(input.ToolName)} project={JsonSerializer.Serialize(input.Project)} cwd={JsonSerializer.Serialize(input.Cwd)}");
         if (input.Kind != AgentEventKind.Unknown)
         {
-            if (_duplicates.ShouldDrop(input)) { _dispatcher.AgentSuppressed(input); AppLog.Write("AgentDone suppressed after attention event"); }
+            if (_duplicates.ShouldDrop(input, config.AgentMappings.Options.Dedupe)) { _dispatcher.AgentSuppressed(input); AppLog.Write("AgentDone suppressed after attention event"); }
             else if (!_dispatcher.SubmitAgent(input)) { _dispatcher.AgentSuppressed(input); AppLog.Write("Agent dispatcher queue full"); }
         }
         else _dispatcher.AgentIgnored(input);

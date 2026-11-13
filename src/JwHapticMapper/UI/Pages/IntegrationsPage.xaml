@@ -1,63 +1,220 @@
 <Page xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml" xmlns:local="clr-namespace:JwHapticMapper.UI" x:Class="JwHapticMapper.UI.Pages.IntegrationsPage" Style="{StaticResource PageBase}">
   <ScrollViewer Style="{StaticResource PageScroll}">
     <StackPanel Style="{StaticResource PageContent}">
-      <TextBlock Text="연동" Style="{StaticResource PageTitle}"/>
-      <TextBlock Text="에이전트가 응답을 마치거나 질문·승인을 기다리면 손끝으로 알려줍니다." Style="{StaticResource PageDescription}" Margin="0,0,0,16"/>
+      <DockPanel Margin="0,0,0,24">
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="16,0,0,0">
+          <Button Command="{Binding Editor.RevertCommand}" Margin="0,0,8,0">
+            <TextBlock Text="되돌리기"/>
+          </Button>
+          <Button Command="{Binding Editor.SaveCommand}" Style="{StaticResource AccentButton}">
+            <TextBlock Text="저장" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+          </Button>
+        </StackPanel>
+        <StackPanel>
+          <TextBlock Text="연동" Style="{StaticResource PageTitle}"/>
+          <TextBlock Text="에이전트별로 응답·질문·승인 대기의 감각을 정하세요." Style="{StaticResource PageDescription}"/>
+        </StackPanel>
+      </DockPanel>
       <TextBlock Text="{Binding ServerState}" Style="{StaticResource Secondary}" Margin="0,0,0,24"/>
-      <ItemsControl ItemsSource="{Binding Sources}" AlternationCount="2147483647">
+      <TextBlock Text="공통 패턴" Style="{StaticResource SectionTitle}"/>
+      <ItemsControl ItemsSource="{Binding Mappings.CommonRows}" Margin="0,0,0,24">
         <ItemsControl.ItemTemplate>
           <DataTemplate>
-            <ui:CardControl Style="{StaticResource GroupRow}">
-              <ui:CardControl.CornerRadius>
-                <MultiBinding Converter="{StaticResource GroupCorners}">
-                  <Binding Path="(ItemsControl.AlternationIndex)" RelativeSource="{RelativeSource AncestorType=ContentPresenter}"/>
-                  <Binding Path="Items.Count" RelativeSource="{RelativeSource AncestorType=ItemsControl}"/>
-                </MultiBinding>
-              </ui:CardControl.CornerRadius>
-              <ui:CardControl.Header>
-                <StackPanel>
-                  <TextBlock Text="{Binding Name}" Style="{StaticResource RowTitle}"/>
-                  <TextBlock Text="{Binding Registration}" Style="{StaticResource Secondary}" Margin="0,4,0,0"/>
-                  <TextBlock Text="{Binding ConfigPath}" Style="{StaticResource Secondary}" Margin="0,8,0,0"/>
-                  <TextBlock Text="{Binding LastReceived, StringFormat=마지막 수신: {0}}" Style="{StaticResource Secondary}" Margin="0,8,0,0"/>
-                  <TextBlock Text="{Binding Recent}" Margin="0,4,0,0">
-                    <TextBlock.Style>
-                      <Style TargetType="TextBlock" BasedOn="{StaticResource Secondary}">
-                        <Style.Triggers>
-                          <DataTrigger Binding="{Binding Recent}" Value="아직 수신 없음">
-                            <Setter Property="Visibility" Value="Collapsed"/>
-                          </DataTrigger>
-                          <DataTrigger Binding="{Binding Recent}" Value="수신 없음">
-                            <Setter Property="Visibility" Value="Collapsed"/>
-                          </DataTrigger>
-                          <DataTrigger Binding="{Binding Recent}" Value="—">
-                            <Setter Property="Visibility" Value="Collapsed"/>
-                          </DataTrigger>
-                        </Style.Triggers>
-                      </Style>
-                    </TextBlock.Style>
-                  </TextBlock>
-                  <TextBlock Text="{Binding Detection}" Style="{StaticResource Secondary}" Margin="0,8,0,0" Visibility="{Binding IsCodex, Converter={StaticResource BoolVisibility}}"/>
-                  <TextBlock Text="Codex의 /hooks에서 검토·신뢰 후 실행됩니다. 질문 도구 이벤트 수신 여부는 사용자 검증이 필요합니다." Style="{StaticResource Secondary}" Margin="0,8,0,0" Visibility="{Binding IsCodex, Converter={StaticResource BoolVisibility}}"/>
-                  <TextBlock Text="{Binding Message}" Style="{StaticResource Secondary}" Margin="0,8,0,0"/>
-                </StackPanel>
-              </ui:CardControl.Header>
-              <WrapPanel MaxWidth="268">
-                <Button Command="{Binding InstallCommand}" Margin="0,4,8,4">
-                  <TextBlock Text="hook 설치"/>
-                </Button>
-                <Button Command="{Binding RemoveCommand}" Margin="0,4,8,4">
-                  <TextBlock Text="hook 제거"/>
-                </Button>
-                <Button Command="{Binding TestCommand}" Margin="0,4,0,4">
-                  <TextBlock Text="테스트"/>
-                </Button>
-              </WrapPanel>
-            </ui:CardControl>
+            <local:AgentMappingRow/>
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
-      <TextBlock Text="설치·제거 전 변경 내용을 확인하며 .bak-타임스탬프 백업을 남깁니다. 수신 API는 이 PC의 127.0.0.1에만 열립니다." Style="{StaticResource Secondary}" Margin="0,16,0,0"/>
+      <ItemsControl ItemsSource="{Binding Sources}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <StackPanel Margin="0,0,0,24">
+              <TextBlock Text="{Binding Name}" Style="{StaticResource SectionTitle}"/>
+              <ui:CardControl Style="{StaticResource GroupRow}" CornerRadius="12,12,0,0">
+                <ui:CardControl.Header>
+                  <StackPanel>
+                    <TextBlock Text="{Binding Registration}" Style="{StaticResource RowTitle}"/>
+                    <TextBlock Text="{Binding LastReceived, StringFormat=마지막 수신: {0}}" Style="{StaticResource Secondary}" Margin="0,4,0,0"/>
+                    <TextBlock Text="{Binding Recent}" Margin="0,4,0,0">
+                      <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource Secondary}">
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding Recent}" Value="아직 수신 없음">
+                              <Setter Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding Recent}" Value="수신 없음">
+                              <Setter Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding Recent}" Value="—">
+                              <Setter Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </TextBlock.Style>
+                    </TextBlock>
+                    <TextBlock Text="{Binding Message}" Style="{StaticResource Secondary}" Margin="0,8,0,0"/>
+                    <TextBlock Text="{Binding ConfigPath}" Style="{StaticResource Secondary}" ToolTip="{Binding ConfigPath}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" Margin="0,4,0,0"/>
+                  </StackPanel>
+                </ui:CardControl.Header>
+                <WrapPanel MaxWidth="268">
+                  <Button Command="{Binding InstallCommand}" Margin="0,4,8,4">
+                    <TextBlock Text="hook 설치"/>
+                  </Button>
+                  <Button Command="{Binding RemoveCommand}" Margin="0,4,8,4">
+                    <TextBlock Text="hook 제거"/>
+                  </Button>
+                  <Button Command="{Binding TestCommand}" Margin="0,4,0,4">
+                    <TextBlock Text="테스트"/>
+                  </Button>
+                </WrapPanel>
+              </ui:CardControl>
+              <ui:CardControl Style="{StaticResource GroupRow}">
+                <ui:CardControl.Header>
+                  <StackPanel>
+                    <TextBlock Text="테스트 이벤트" Style="{StaticResource RowTitle}"/>
+                    <TextBlock Text="그룹 테스트는 저장된 매핑의 전체 경로를 확인합니다." Style="{StaticResource Secondary}" Margin="0,4,0,0"/>
+                  </StackPanel>
+                </ui:CardControl.Header>
+                <ComboBox ItemsSource="{Binding Mapping.TestEvents}" SelectedValuePath="Key" SelectedValue="{Binding Mapping.TestEventKey}" Width="220">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate>
+                      <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+              </ui:CardControl>
+              <ui:CardControl Style="{StaticResource GroupRow}">
+                <ui:CardControl.Header>
+                  <StackPanel>
+                    <TextBlock Text="테스트 프로젝트 경로" Style="{StaticResource RowTitle}"/>
+                    <TextBlock Text="이 경로로 프로젝트 조건의 첫 매칭을 확인합니다." Style="{StaticResource Secondary}" Margin="0,4,0,0"/>
+                  </StackPanel>
+                </ui:CardControl.Header>
+                <TextBox Text="{Binding Mapping.TestCwd, UpdateSourceTrigger=PropertyChanged}" Width="220"/>
+              </ui:CardControl>
+              <ui:CardControl Style="{StaticResource GroupRow}" Visibility="{Binding IsCodex, Converter={StaticResource BoolVisibility}}">
+                <ui:CardControl.Header>
+                  <StackPanel>
+                    <TextBlock Text="{Binding Detection}" Style="{StaticResource RowTitle}"/>
+                    <TextBlock Text="질문 도구 이벤트 수신 여부는 사용자 검증 필요. 테스트 이벤트는 확인 상태를 바꾸지 않습니다." Style="{StaticResource Secondary}" Margin="0,4,0,0"/>
+                  </StackPanel>
+                </ui:CardControl.Header>
+                <ComboBox ItemsSource="{Binding Editor.Settings.CodexModes}" SelectedItem="{Binding Editor.Settings.CodexDetection}" Width="220"/>
+              </ui:CardControl>
+              <ItemsControl ItemsSource="{Binding Mapping.Rows}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <local:AgentMappingRow/>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Text="Codex hook을 추가·변경하면 /hooks에서 다시 검토하고 신뢰해야 실행됩니다." Style="{StaticResource Secondary}" Visibility="{Binding IsCodex, Converter={StaticResource BoolVisibility}}" Margin="0,8,0,0"/>
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <ui:CardExpander DataContext="{Binding Mappings}" Style="{StaticResource RuleExpander}" CornerRadius="12" IsExpanded="{Binding AdvancedExpanded}" Margin="0,0,0,24">
+        <ui:CardExpander.Header>
+          <Button Command="{Binding ExpandAdvancedCommand}" Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Left" Padding="16">
+            <StackPanel>
+              <TextBlock Text="고급: 원본 이벤트" Style="{StaticResource RowTitle}"/>
+              <TextBlock Text="기본 꺼짐 · 변경 후 저장하고 hook 설치를 다시 눌러 등록을 갱신하세요." Style="{StaticResource Secondary}" Margin="0,4,0,0"/>
+            </StackPanel>
+          </Button>
+        </ui:CardExpander.Header>
+        <ItemsControl ItemsSource="{Binding Sources}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <StackPanel Margin="0,0,0,24">
+                <TextBlock Text="{Binding Name}" Style="{StaticResource SectionTitle}"/>
+                <ItemsControl ItemsSource="{Binding RawRows}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <local:AgentMappingRow/>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ui:CardExpander>
+      <StackPanel DataContext="{Binding Mappings}">
+        <TextBlock Text="알림 옵션" Style="{StaticResource SectionTitle}"/>
+        <ui:CardControl Style="{StaticResource GroupRow}" CornerRadius="12,12,0,0">
+          <ui:CardControl.Header>
+            <StackPanel>
+              <TextBlock Text="포그라운드면 무시" Style="{StaticResource RowTitle}"/>
+              <TextBlock Text="대상 앱에서 최근에 입력했다면 에이전트 알림을 생략합니다." Style="{StaticResource Secondary}" Margin="0,4,0,0"/>
+              <TextBlock Text="{Binding LegacyNote}" Style="{StaticResource Secondary}" Margin="0,4,0,0"/>
+            </StackPanel>
+          </ui:CardControl.Header>
+          <ui:ToggleSwitch MinHeight="36" IsChecked="{Binding Options.Suppress}"/>
+        </ui:CardControl>
+        <ui:CardControl Style="{StaticResource GroupRow}">
+          <ui:CardControl.Header>
+            <StackPanel>
+              <TextBlock Text="대상 프로세스" Style="{StaticResource RowTitle}"/>
+              <TextBlock Text="프로세스 이름을 쉼표로 구분합니다." Style="{StaticResource Secondary}" Margin="0,4,0,0"/>
+            </StackPanel>
+          </ui:CardControl.Header>
+          <TextBox Text="{Binding Options.Processes, UpdateSourceTrigger=PropertyChanged}" Width="220" TextWrapping="Wrap"/>
+        </ui:CardControl>
+        <ui:CardControl Style="{StaticResource GroupRow}">
+          <ui:CardControl.Header>
+            <TextBlock Text="최근 입력 기준" Style="{StaticResource RowTitle}"/>
+          </ui:CardControl.Header>
+          <StackPanel>
+            <StackPanel Orientation="Horizontal">
+              <TextBox Text="{Binding Options.ActiveSeconds, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource NumberInput}"/>
+              <TextBlock Text="초" Style="{StaticResource UnitLabel}"/>
+            </StackPanel>
+            <TextBlock Text="0–3600 초" Style="{StaticResource RangeText}"/>
+          </StackPanel>
+        </ui:CardControl>
+        <ui:CardControl Style="{StaticResource GroupRow}">
+          <ui:CardControl.Header>
+            <StackPanel>
+              <TextBlock Text="중복 억제" Style="{StaticResource RowTitle}"/>
+              <TextBlock Text="같은 세션에서 질문·승인 직후의 응답 종료를 생략합니다." Style="{StaticResource Secondary}" Margin="0,4,0,0"/>
+            </StackPanel>
+          </ui:CardControl.Header>
+          <ui:ToggleSwitch MinHeight="36" IsChecked="{Binding Options.Dedupe}"/>
+        </ui:CardControl>
+        <ui:CardControl Style="{StaticResource GroupRow}">
+          <ui:CardControl.Header>
+            <TextBlock Text="질문·승인 뒤 억제 시간" Style="{StaticResource RowTitle}"/>
+          </ui:CardControl.Header>
+          <StackPanel>
+            <StackPanel Orientation="Horizontal">
+              <TextBox Text="{Binding Options.AttentionMs, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource NumberInput}"/>
+              <TextBlock Text="ms" Style="{StaticResource UnitLabel}"/>
+            </StackPanel>
+            <TextBlock Text="0–60000 ms" Style="{StaticResource RangeText}"/>
+          </StackPanel>
+        </ui:CardControl>
+        <ui:CardControl Style="{StaticResource GroupRow}">
+          <ui:CardControl.Header>
+            <TextBlock Text="Codex 질문 뒤 억제 시간" Style="{StaticResource RowTitle}"/>
+          </ui:CardControl.Header>
+          <StackPanel>
+            <StackPanel Orientation="Horizontal">
+              <TextBox Text="{Binding Options.CodexQuestionMs, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource NumberInput}"/>
+              <TextBlock Text="ms" Style="{StaticResource UnitLabel}"/>
+            </StackPanel>
+            <TextBlock Text="0–60000 ms" Style="{StaticResource RangeText}"/>
+          </StackPanel>
+        </ui:CardControl>
+        <ui:CardControl Style="{StaticResource GroupRow}" CornerRadius="0,0,12,12">
+          <ui:CardControl.Header>
+            <StackPanel>
+              <TextBlock Text="질문으로 판단할 문장 끝 표현" Style="{StaticResource RowTitle}"/>
+              <TextBlock Text="한 줄에 하나 · 코드 블록을 제외한 마지막 문장에 사용합니다." Style="{StaticResource Secondary}" Margin="0,4,0,0"/>
+            </StackPanel>
+          </ui:CardControl.Header>
+          <TextBox Text="{Binding Editor.Settings.QuestionEndings, UpdateSourceTrigger=PropertyChanged}" Width="220" Height="130" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
+        </ui:CardControl>
+      </StackPanel>
+      <TextBlock Text="{Binding Editor.Message}" Style="{StaticResource Secondary}" Margin="0,16,0,0"/>
     </StackPanel>
   </ScrollViewer>
 </Page>

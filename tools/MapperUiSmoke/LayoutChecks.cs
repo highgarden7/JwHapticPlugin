@@ -78,8 +78,19 @@ internal static class LayoutChecks
                 Check(Math.Abs(scroll.VerticalOffset - scroll.ScrollableHeight) < 1, $"{width} {name} bottom reachable");
                 if (page is RulesPage)
                 {
-                    view.Rules.SelectedProfile!.Rules.Single(r => r.Type == TriggerType.AgentQuestion).Expanded = true; Layout(); scroll.ScrollToEnd(); Layout();
-                    Capture(page, Path.Combine(output, $"{width}-RulesExpanded.png")); view.Rules.SelectedProfile.Rules.Single(r => r.Type == TriggerType.AgentQuestion).Expanded = false;
+                    view.Rules.SelectedProfile!.Rules.Single(r => r.Type == TriggerType.LeftDown).Expanded = true; Layout(); scroll.ScrollToEnd(); Layout();
+                    Capture(page, Path.Combine(output, $"{width}-RulesExpanded.png")); view.Rules.SelectedProfile.Rules.Single(r => r.Type == TriggerType.LeftDown).Expanded = false;
+                }
+                if (page is IntegrationsPage)
+                {
+                    var row = view.Editor.AgentMappings.Sources[0].Rows.Single(r => r.Key == "question"); row.Mode = AgentMappingMode.custom; row.Expanded = true;
+                    row.AddConditionCommand.Execute(null); row.Conditions.Last().CwdContains = "stayg"; Layout();
+                    var control = Descendants(content).OfType<AgentMappingRow>().First(c => ReferenceEquals(c.DataContext, row));
+                    scroll.ScrollToVerticalOffset(control.TranslatePoint(new Point(), content).Y); Layout();
+                    Capture(page, Path.Combine(output, $"{width}-AgentMappingExpanded.png"));
+                    row.Conditions.Clear(); row.Expanded = false; row.Mode = AgentMappingMode.inherit;
+                    view.Editor.AgentMappings.AdvancedExpanded = true; Layout(); scroll.ScrollToEnd(); Layout();
+                    Capture(page, Path.Combine(output, $"{width}-AgentAdvancedBottom.png")); view.Editor.AgentMappings.AdvancedExpanded = false;
                 }
                 if (page is SettingsPage) Capture(page, Path.Combine(output, $"{width}-SettingsBottom.png"));
             }

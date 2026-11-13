@@ -19,10 +19,10 @@ public class MigrationAndInstallTests
         original.Enabled = false; original.Default.Wheel.SlowTicks = 9; original.Default.Rules[0].MinIntervalMs = 47; original.Default.SequenceMaxMs = 50;
         string text = JsonSerializer.Serialize(original, AppConfig.Options); File.WriteAllText(System.IO.Path.Combine(temp.Path, "config.json"), text);
         var config = AppConfig.Read(temp.Path);
-        Assert.Equal(3, config.Version); Assert.False(config.Enabled); Assert.Equal(9, config.Default.Wheel.SlowTicks); Assert.Equal(47, config.Default.Rules[0].MinIntervalMs); Assert.Equal(50, config.Default.SequenceMaxMs);
-        Assert.Equal(text, File.ReadAllText(System.IO.Path.Combine(temp.Path, "config.v2.bak"))); Assert.Equal(5, config.Default.Rules.Count(r => r.Trigger.IsAgent));
-        Assert.Equal("damp_state_change", config.Default.Rules.Single(r => r.Trigger.Type == TriggerType.AgentDone).Action.Waveform);
-        Assert.Equal(3, AppConfig.Read(temp.Path).Version); Assert.Single(Directory.GetFiles(temp.Path, "*.bak"));
+        Assert.Equal(4, config.Version); Assert.False(config.Enabled); Assert.Equal(9, config.Default.Wheel.SlowTicks); Assert.Equal(47, config.Default.Rules[0].MinIntervalMs); Assert.Equal(50, config.Default.SequenceMaxMs);
+        Assert.Equal(text, File.ReadAllText(System.IO.Path.Combine(temp.Path, "config.v2.bak"))); Assert.DoesNotContain(config.Default.Rules, r => r.Trigger.IsAgent); Assert.Equal(5, config.AgentMappings.Common.Count);
+        Assert.Equal("damp_state_change", config.AgentMappings.Common["stop"]!.Waveform);
+        Assert.Equal(4, AppConfig.Read(temp.Path).Version); Assert.Single(Directory.GetFiles(temp.Path, "*.bak"));
     }
     [Theory] [InlineData("claude", 4)] [InlineData("codex", 3)]
     public void InstallAndRemoveOnlyOwnedHandlers(string source, int groups)

@@ -21,6 +21,34 @@ public class DispatcherTests
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(request.RequestUri!.AbsolutePath == "/health" ? "{\"ok\":true}" : "[\"ringing\",\"knock\",\"completed\",\"damp_state_change\",\"subtle_collision\",\"damp_collision\"]") });
         }
     }
+    [Fact] public async Task HttpSamplesClassifyResolveConditionsAndUseExistingSequenceEngine()
+    {
+        using var temp = new TemporaryFolder(); using var plugin = new Plugin(); using var http = new HttpClient(plugin) { BaseAddress = new("http://localhost/") };
+        var config = AppConfig.Defaults();
+        config.AgentMappings.Claude["question"] = new() { Mode = AgentMappingMode.inherit, Conditions = new() { new() { CwdContains = "stayg", Action = new() { Sequence = new() { new() { Waveform = "ringing" }, new() { DelayMs = 20 }, new() { Waveform = "completed" } } } } } };
+        config.AgentMappings.Codex["stop"] = new() { Mode = AgentMappingMode.custom, Action = new() { Waveform = "knock" } };
+        config.AgentMappings.Claude["raw.SessionStart"] = new() { Mode = AgentMappingMode.custom, Action = new() { Waveform = "completed" } };
+        var dispatcher = new HapticDispatcher(http, config, Channel.CreateBounded<MouseEvent>(32).Reader, () => new("browser.exe", true, 10));
+        var pipeline = new AgentPipeline(dispatcher, temp.Path); int port = TestPorts.Free();
+        await using var server = new AgentHttpServer(p => { pipeline.Process(p); return Task.CompletedTask; }, port: port); server.Start(); Assert.StartsWith("수신 중", server.State);
+        using var sender = new HttpClient { BaseAddress = new(server.ListenAddress), Timeout = TimeSpan.FromSeconds(2) };
+        using var stop = new CancellationTokenSource(); var worker = dispatcher.RunAsync(stop.Token);
+        async Task Send(string source, string key, string cwd)
+        {
+            using var response = await sender.PostAsync("agent/" + source, new StringContent(AgentTestSamples.Json(new(source, key, cwd)), System.Text.Encoding.UTF8, "application/json")); Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+        }
+        try
+        {
+            await Until(() => dispatcher.Snapshot().Connection == "connected");
+            await Send("claude", "question", @"C:\work\stayg"); await Until(() => plugin.Posts.Count == 2);
+            Assert.Equal(new[] { "ringing", "completed" }, plugin.Posts.ToArray()); Assert.All(dispatcher.Snapshot().Recent.Where(r => r.Source == "claude"), row => Assert.Equal("조건: stayg", row.AppliedMapping));
+            await Send("codex", "stop", "other"); await Until(() => plugin.Posts.Count == 3); Assert.Equal("knock", plugin.Posts.Last());
+            Assert.Contains(dispatcher.Snapshot().Recent, r => r.Source == "codex" && r.AppliedMapping == "직접");
+            await Send("claude", "raw.SessionStart", "other"); await Until(() => plugin.Posts.Count == 4); Assert.Contains(dispatcher.Snapshot().Recent, r => r.Event == "raw.SessionStart" && r.HookEvent == "SessionStart" && r.AppliedMapping == "직접");
+            dispatcher.SetEnabled(false); await Send("codex", "approval", "other"); await Until(() => dispatcher.Snapshot().Recent.Any(r => r.Event == "AgentApproval")); Assert.Equal(4, plugin.Posts.Count);
+        }
+        finally { stop.Cancel(); await worker; }
+    }
     [Fact] public async Task AgentsUseDefaultAcrossFullscreenAndProfileSwitches()
     {
         using var plugin = new Plugin(); using var http = new HttpClient(plugin) { BaseAddress = new("http://localhost/") };
@@ -42,8 +70,8 @@ public class DispatcherTests
     [Fact] public async Task SourceSpecificRulesAndActiveInputFilter()
     {
         using var plugin = new Plugin(); using var http = new HttpClient(plugin) { BaseAddress = new("http://localhost/") };
-        var config = AppConfig.Defaults(); var approval = config.Default.Rules.Single(r => r.Trigger.Type == TriggerType.AgentApproval); approval.Trigger.IgnoreWhenForeground = true; approval.MinIntervalMs = 0;
-        config.Default.Rules.Add(new Rule { Trigger = new() { Type = TriggerType.AgentDone, Source = AgentSource.codex }, Enabled = false });
+        var config = AppConfig.Defaults(); config.AgentMappings.Options.SuppressWhenForeground.Enabled = true; config.AgentMappings.Options.RuleOptions["common:approval"] = new() { MinIntervalMs = 0 };
+        config.AgentMappings.Codex["stop"] = new() { Mode = AgentMappingMode.off };
         var activity = new AgentForegroundState("Code.exe", 1);
         var dispatcher = new HapticDispatcher(http, config, Channel.CreateBounded<MouseEvent>(32).Reader, agentForeground: () => activity);
         using var stop = new CancellationTokenSource(); var worker = dispatcher.RunAsync(stop.Token);

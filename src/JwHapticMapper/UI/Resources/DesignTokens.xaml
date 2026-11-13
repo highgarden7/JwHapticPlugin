@@ -349,7 +349,7 @@
     <Setter Property="ItemTemplate">
       <Setter.Value>
         <DataTemplate>
-          <TextBlock Text="{Binding}" FontFamily="{StaticResource MonoFont}" FontSize="12"/>
+          <TextBlock Text="{Binding}" Style="{StaticResource ChipText}" ToolTip="{Binding}"/>
         </DataTemplate>
       </Setter.Value>
     </Setter>

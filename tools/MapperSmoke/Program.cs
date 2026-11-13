@@ -20,7 +20,28 @@ if (args.Contains("--write-examples"))
     sample.Default.Rules.Single(r => r.Trigger.Type == TriggerType.DragEnd).Enabled = true;
     sample.Profiles.Add(new() { Name = "VS Code", Match = new() { ProcessNames = new() { "Code.exe" } }, Rules = new() { new() { Trigger = new() { Type = TriggerType.X1Down }, Action = new() { Waveform = null, Sequence = new() { new() { Waveform = "subtle_collision" }, new() { DelayMs = 80 }, new() { Waveform = "damp_collision" } } } } } });
     sample.Profiles.Add(new() { Name = "Browser", Match = new() { ProcessNames = new() { "chrome.exe", "msedge.exe", "firefox.exe" } }, Rules = new() { new() { Trigger = new() { Type = TriggerType.RightDown }, Action = new() { Waveform = "damp_state_change" } } } });
-    sample.Validate(); File.WriteAllText("src/JwHapticMapper/config.v3.example.json", System.Text.Json.JsonSerializer.Serialize(sample, AppConfig.Options));
+    foreach (var definition in AgentEventCatalog.Normalized)
+    {
+        sample.AgentMappings.Claude[definition.Key] = new() { Mode = AgentMappingMode.inherit };
+        sample.AgentMappings.Codex[definition.Key] = new() { Mode = definition.Supports("codex") ? AgentMappingMode.inherit : AgentMappingMode.off };
+    }
+    sample.AgentMappings.Claude["question"].Conditions.Add(new() { CwdContains = "stayg", Action = new() { Sequence = new() { new() { Waveform = "knock" }, new() { DelayMs = 80 }, new() { Waveform = "damp_state_change" } } } });
+    sample.AgentMappings.Codex["stop"] = new() { Mode = AgentMappingMode.custom, Action = new() { Waveform = "completed" } };
+    sample.AgentMappings.Claude["raw.PreCompact"] = new() { Mode = AgentMappingMode.custom, Action = new() { Waveform = "damp_state_change" } };
+    sample.AgentMappings.Codex["raw.SubagentStop"] = new() { Mode = AgentMappingMode.off, Action = new() { Waveform = "completed" } };
+    sample.Validate(); File.WriteAllText("src/JwHapticMapper/config.v4.example.json", System.Text.Json.JsonSerializer.Serialize(sample, AppConfig.Options));
+    var legacy = AppConfig.Clone(defaults); legacy.Version = 3; legacy.Default.Rules.AddRange(AppConfig.AgentDefaults());
+    legacy.Default.Rules.Single(r => r.Trigger.Type == TriggerType.AgentDone).Action.Waveform = "completed";
+    legacy.Default.Rules.Single(r => r.Trigger.Type == TriggerType.AgentDone).MinIntervalMs = 71;
+    legacy.Default.Rules.Single(r => r.Trigger.Type == TriggerType.AgentDone).Trigger.IgnoreWhenForeground = true;
+    legacy.Default.Rules.Add(new() { Trigger = new() { Type = TriggerType.AgentDone, Source = AgentSource.claude }, Action = new() { Waveform = "knock" }, MinIntervalMs = 99 });
+    legacy.Default.Rules.Add(new() { Trigger = new() { Type = TriggerType.AgentQuestion, Source = AgentSource.codex }, Enabled = false, Action = new() { Waveform = "ringing" } });
+    var oldJson = System.Text.Json.Nodes.JsonNode.Parse(System.Text.Json.JsonSerializer.Serialize(legacy, AppConfig.Options))!;
+    oldJson.AsObject().Remove("agentMappings"); oldJson["agents"]!["foregroundProcesses"] = new System.Text.Json.Nodes.JsonArray("Code.exe", "WindowsTerminal.exe"); oldJson["agents"]!["activeInputSeconds"] = 10;
+    Directory.CreateDirectory("examples");
+    string oldText = oldJson.ToJsonString(AppConfig.Options);
+    File.WriteAllText("examples/agent-migration.v3.json", oldText);
+    File.WriteAllText("examples/agent-migration.v4.json", System.Text.Json.JsonSerializer.Serialize(AppConfig.Parse(oldText, out _), AppConfig.Options));
 }
 
 static void Check(bool value, string name) { if (!value) throw new Exception(name); Console.WriteLine("PASS " + name); }
@@ -44,7 +65,7 @@ string folder = Path.Combine(Path.GetTempPath(), "MapperSmoke-" + Guid.NewGuid()
 try
 {
     File.WriteAllText(Path.Combine(folder, "config.json"), v1); var migrated = AppConfig.Read(folder);
-    Check(File.ReadAllText(Path.Combine(folder, "config.v1.bak")) == v1 && migrated.Version == 3 && !migrated.Enabled && migrated.Default.Rules.Single(r => r.Trigger.Type == TriggerType.LeftDown).MinIntervalMs == 42, "v1 migration preserves original and values");
+    Check(File.ReadAllText(Path.Combine(folder, "config.v1.bak")) == v1 && migrated.Version == 4 && !migrated.Enabled && migrated.Default.Rules.Single(r => r.Trigger.Type == TriggerType.LeftDown).MinIntervalMs == 42, "v1 migration preserves original and values");
     AppConfig.Read(folder); Check(File.ReadAllText(Path.Combine(folder, "config.v1.bak")) == v1, "migration idempotent");
 }
 finally { Directory.Delete(folder, true); }

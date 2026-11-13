@@ -14,7 +14,7 @@ namespace JwHapticMapper.UI;
 public partial class StatusWindow : FluentWindow
 {
     public ShellViewModel ViewModel { get; }
-    public StatusWindow(HapticDispatcher dispatcher, Action<bool> toggle, Func<Task<bool>> reconnect, AgentHttpServer? agentServer = null, Func<string, Task>? sendAgentTest = null)
+    public StatusWindow(HapticDispatcher dispatcher, Action<bool> toggle, Func<Task<bool>> reconnect, AgentHttpServer? agentServer = null, Func<AgentTestRequest, Task>? sendAgentTest = null)
     {
         InitializeComponent();
         ViewModel = new(dispatcher, toggle, reconnect, () => Navigation.Navigate(typeof(WaveformsPage)), agentServer, plan => new HookPreviewWindow(plan) { Owner = this }.ShowDialog() == true, sendAgentTest, () => Navigation.Navigate(typeof(EventLogPage)));

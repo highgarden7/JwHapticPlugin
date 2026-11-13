@@ -19,6 +19,7 @@ public sealed class AgentHttpServer : IAsyncDisposable
     private readonly Channel<AgentPayload> _queue = Channel.CreateBounded<AgentPayload>(new BoundedChannelOptions(128) { FullMode = BoundedChannelFullMode.Wait, SingleReader = true, AllowSynchronousContinuations = false });
     private readonly Func<AgentPayload, Task> _consume;
     private readonly Func<bool> _codexObserved;
+    public string ListenAddress { get; }
     public bool CodexToolObserved => _codexObserved();
     private readonly CancellationTokenSource _stop = new();
     private readonly SemaphoreSlim _slots = new(16, 16);
@@ -28,14 +29,19 @@ public sealed class AgentHttpServer : IAsyncDisposable
     private readonly object _gate = new();
     private readonly System.Collections.Generic.Dictionary<string, AgentSourceStatus> _status = new();
     public string State { get; private set; } = "수신 서버 중지";
-    public AgentHttpServer(Func<AgentPayload, Task> consume, Func<bool>? codexObserved = null) { _consume = consume; _codexObserved = codexObserved ?? (() => false); _listener.Prefixes.Add(Address); }
+    public AgentHttpServer(Func<AgentPayload, Task> consume, Func<bool>? codexObserved = null, int port = 47801)
+    {
+        if (port is < 1 or > 65535) throw new ArgumentOutOfRangeException(nameof(port));
+        ListenAddress = "http://127.0.0.1:" + port.ToString(System.Globalization.CultureInfo.InvariantCulture) + "/";
+        _consume = consume; _codexObserved = codexObserved ?? (() => false); _listener.Prefixes.Add(ListenAddress);
+    }
     public void Start()
     {
-        try { _listener.Start(); State = "수신 중 · 127.0.0.1:47801"; _accept = Task.Run(AcceptLoop); _worker = Task.Run(ConsumeLoop); }
+        try { _listener.Start(); State = "수신 중 · " + ListenAddress; _accept = Task.Run(AcceptLoop); _worker = Task.Run(ConsumeLoop); }
         catch (Exception ex) { State = "수신 실패: " + ex.Message; AppLog.Write("Agent HTTP server start failed", ex); }
     }
     public AgentSourceStatus Snapshot(string source) { lock (_gate) return _status.TryGetValue(source, out var status) ? status : new(null, "아직 수신 없음", ""); }
-    public void Classified(AgentEvent input) { lock (_gate) _status[input.Source] = new(input.ReceivedAt, input.Kind.ToString(), input.Project); }
+    public void Classified(AgentEvent input) { lock (_gate) _status[input.Source] = new(input.ReceivedAt, input.Kind == AgentEventKind.Raw ? "원본 · " + input.HookEvent : input.Kind.ToString(), input.Project); }
     private async Task AcceptLoop()
     {
         try
