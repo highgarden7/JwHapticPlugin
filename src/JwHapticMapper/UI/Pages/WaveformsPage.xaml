@@ -2,7 +2,6 @@
   <ScrollViewer Style="{StaticResource PageScroll}">
     <StackPanel Style="{StaticResource PageContent}">
       <TextBlock Text="웨이브폼" Style="{StaticResource PageTitle}"/>
-      <TextBlock Text="작은 접촉부터 선명한 알림까지. 나에게 맞는 감각을 찾아보세요." Style="{StaticResource PageDescription}" Margin="0,0,0,24"/>
       <Grid Width="280" Height="40" HorizontalAlignment="Left" Margin="0,0,0,24">
         <TextBox x:Name="SearchBox" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" Padding="36,8,12,8" Height="40" AutomationProperties.Name="웨이브폼 이름으로 찾기"/>
         <ui:SymbolIcon Symbol="Search24" FontSize="18" Foreground="{DynamicResource SecondaryBrush}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="12,0,0,0" IsHitTestVisible="False"/>

@@ -12,7 +12,6 @@
         </StackPanel>
         <StackPanel>
           <TextBlock Text="규칙" Style="{StaticResource PageTitle}"/>
-          <TextBlock Text="어떤 순간에, 어떤 감각을 전할지 정하세요." Style="{StaticResource PageDescription}"/>
         </StackPanel>
       </DockPanel>
       <WrapPanel Margin="0,0,0,24">

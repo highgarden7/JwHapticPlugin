@@ -8,7 +8,6 @@
         </Grid.ColumnDefinitions>
         <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
           <TextBlock Text="홈" Style="{StaticResource PageTitle}"/>
-          <TextBlock Text="지금, 손끝에 전해지는 감각을 한눈에." Style="{StaticResource PageDescription}"/>
         </StackPanel>
         <Border Grid.Column="1" Style="{StaticResource Card}" Padding="16">
           <StackPanel Orientation="Horizontal">

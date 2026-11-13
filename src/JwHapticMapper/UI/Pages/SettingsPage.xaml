@@ -12,7 +12,6 @@
         </StackPanel>
         <StackPanel>
           <TextBlock Text="설정" Style="{StaticResource PageTitle}"/>
-          <TextBlock Text="휠과 제스처의 감각을 세밀하게 조절하세요." Style="{StaticResource PageDescription}"/>
         </StackPanel>
       </DockPanel>
       <StackPanel Margin="0,0,0,24">

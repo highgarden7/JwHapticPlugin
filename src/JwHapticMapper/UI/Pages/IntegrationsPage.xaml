@@ -12,7 +12,6 @@
         </StackPanel>
         <StackPanel>
           <TextBlock Text="연동" Style="{StaticResource PageTitle}"/>
-          <TextBlock Text="에이전트별로 응답·질문·승인 대기의 감각을 정하세요." Style="{StaticResource PageDescription}"/>
         </StackPanel>
       </DockPanel>
       <TextBlock Text="{Binding ServerState}" Style="{StaticResource Secondary}" Margin="0,0,0,24"/>

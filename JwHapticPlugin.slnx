@@ -3,5 +3,8 @@
     <File Path=".vscode/launch.json" />
     <File Path=".vscode/tasks.json" />
   </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/JwHapticMapper/JwHapticMapper.csproj" />
+  </Folder>
   <Project Path="src/JwHapticPlugin.csproj" />
 </Solution>
