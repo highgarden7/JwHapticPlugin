@@ -60,7 +60,7 @@ public sealed class Profile
 }
 public sealed class AppConfig
 {
-    public int Version { get; set; } = 4;
+    public int Version { get; set; } = 5;
     public AgentSettings Agents { get; set; } = new();
     public AgentMappings AgentMappings { get; set; } = new();
     public bool Enabled { get; set; } = true;
@@ -94,7 +94,7 @@ public sealed class AppConfig
         using var document = JsonDocument.Parse(json);
         var root = document.RootElement;
         int originalVersion = root.TryGetProperty("version", out var version) ? version.GetInt32() : 1;
-        migrated = originalVersion is 1 or 2 or 3;
+        migrated = originalVersion is 1 or 2 or 3 or 4;
         AppConfig config;
         if (originalVersion == 1)
         {
@@ -110,8 +110,8 @@ public sealed class AppConfig
         {
             if (originalVersion is 1 or 2)
                 foreach (var rule in AgentDefaults()) if (!config.Default.Rules.Any(r => r.Trigger.Type == rule.Trigger.Type)) config.Default.Rules.Add(rule);
-            config.AgentMappings = AgentMappings.FromV3(config, root);
-            config.Version = 4;
+            if (originalVersion <= 3) config.AgentMappings = AgentMappings.FromV3(config, root);
+            config.Version = 5;
         }
         config.Validate(); return config;
     }
@@ -127,7 +127,7 @@ public sealed class AppConfig
             string backup = Path.Combine(folder, $"config.v{oldVersion}.bak");
             if (File.Exists(backup)) backup += "-" + DateTime.Now.ToString("yyyyMMdd-HHmmss-fff") + "-" + Guid.NewGuid().ToString("N")[..6];
             File.Copy(path, backup);
-            config.Save(folder); AppLog.Write($"Migrated v{oldVersion} config to v4; original retained as {backup}");
+            config.Save(folder); AppLog.Write($"Migrated v{oldVersion} config to v5; original retained as {backup}");
         }
         return config;
     }
@@ -146,7 +146,7 @@ public sealed class AppConfig
     }
     public void Validate(IReadOnlyCollection<string>? waveforms = null)
     {
-        if (Version != 4 || Profiles == null || Profiles.Count is < 1 or > 64 || Profiles.Any(p => p == null) || Profiles.Count(p => p.Match == null) != 1) throw new JsonException("Exactly one Default profile required (version 4)");
+        if (Version != 5 || Profiles == null || Profiles.Count is < 1 or > 64 || Profiles.Any(p => p == null) || Profiles.Count(p => p.Match == null) != 1) throw new JsonException("Exactly one Default profile required (version 5)");
         if (Agents == null || !Enum.IsDefined(Agents.CodexQuestionDetection) || Agents.QuestionEndings == null || Agents.QuestionEndings.Count > 100 || Agents.QuestionEndings.Any(s => string.IsNullOrWhiteSpace(s) || s.Length > 100) || AgentMappings == null) throw new JsonException("Invalid agent settings");
         AgentMappings.Validate();
         if (Default.Name != "Default" || Profiles.Any(p => string.IsNullOrWhiteSpace(p.Name)) || Profiles.GroupBy(p => p.Name, StringComparer.OrdinalIgnoreCase).Any(g => g.Count() > 1)) throw new JsonException("Profile names must be unique; unmatched profile must be named Default");

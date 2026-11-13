@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 5,
   "agents": {
     "codexQuestionDetection": "auto",
     "questionEndings": [
@@ -54,6 +54,24 @@
         "enabled": true,
         "attentionMs": 1500,
         "codexQuestionMs": 3000
+      },
+      "ducking": {
+        "enabled": true,
+        "preGapMs": 150,
+        "tailMs": 600,
+        "waveformAssumedMs": 250
+      },
+      "repeat": {
+        "approval": {
+          "enabled": false,
+          "intervalSec": 20,
+          "maxRepeats": 3
+        },
+        "question": {
+          "enabled": false,
+          "intervalSec": 20,
+          "maxRepeats": 3
+        }
       },
       "ruleOptions": {}
     }

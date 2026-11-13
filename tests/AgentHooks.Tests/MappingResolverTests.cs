@@ -74,12 +74,12 @@ public class MappingResolverTests
         string mouse = JsonSerializer.Serialize(legacy.Default.Rules.Where(r => !r.Trigger.IsAgent), AppConfig.Options);
         var node = JsonNode.Parse(JsonSerializer.Serialize(legacy, AppConfig.Options))!; node.AsObject().Remove("agentMappings"); node["agents"]!["foregroundProcesses"] = new JsonArray("Code.exe", "custom.exe"); node["agents"]!["activeInputSeconds"] = 17;
         string text = node.ToJsonString(); File.WriteAllText(Path.Combine(temp.Path, "config.json"), text);
-        var current = AppConfig.Read(temp.Path); Assert.Equal(4, current.Version); Assert.Equal(8, current.Default.Wheel.SlowTicks);
+        var current = AppConfig.Read(temp.Path); Assert.Equal(5, current.Version); Assert.Equal(8, current.Default.Wheel.SlowTicks);
         Assert.Equal(mouse, JsonSerializer.Serialize(current.Default.Rules, AppConfig.Options)); Assert.Equal(text, File.ReadAllText(Path.Combine(temp.Path, "config.v3.bak")));
         var claude = AgentMappingResolver.Resolve(current.AgentMappings, Input()); Assert.Equal("knock", claude.Action?.Waveform); Assert.Equal(99, claude.MinIntervalMs); Assert.False(claude.SuppressWhenForeground);
         var codex = AgentMappingResolver.Resolve(current.AgentMappings, Input("codex")); Assert.Equal("completed", codex.Action?.Waveform); Assert.Equal(71, codex.MinIntervalMs); Assert.True(codex.SuppressWhenForeground);
         Assert.Equal(AgentMappingMode.off, current.AgentMappings.Codex["question"].Mode); Assert.Equal(17, current.AgentMappings.Options.SuppressWhenForeground.ActiveInputSeconds); Assert.Contains("custom.exe", current.AgentMappings.Options.SuppressWhenForeground.ProcessNames);
-        Assert.Equal(4, AppConfig.Read(temp.Path).Version); Assert.Single(Directory.GetFiles(temp.Path, "config.v3.bak*"));
+        Assert.Equal(5, AppConfig.Read(temp.Path).Version); Assert.Single(Directory.GetFiles(temp.Path, "config.v3.bak*"));
         File.WriteAllText(Path.Combine(temp.Path, "config.json"), text); AppConfig.Read(temp.Path); Assert.Equal(2, Directory.GetFiles(temp.Path, "config.v3.bak*").Length);
     }
     [Theory] [InlineData("claude")] [InlineData("codex")]

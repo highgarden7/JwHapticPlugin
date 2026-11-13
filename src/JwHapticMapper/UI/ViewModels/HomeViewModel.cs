@@ -13,6 +13,8 @@ public sealed class HomeViewModel : ObservableObject
     public EditorWorkspace Editor { get; }
     public bool Enabled { get => _enabled; set { if (Set(ref _enabled, value) && !_sync) _toggle(value); } }
     public string Connection { get; private set; } = "연결 확인 중";
+    public string DuckingStatus { get; private set; } = "";
+    public bool IsDucking { get; private set; }
     public string Profile { get; private set; } = "Default";
     public string Process { get; private set; } = "외부 앱을 기다리는 중";
     public string Inheritance { get; private set; } = "기본 규칙";
@@ -35,6 +37,8 @@ public sealed class HomeViewModel : ObservableObject
         _sync = true; Enabled = enabled; _sync = false;
         Connected = snapshot.Connection == "connected"; Connection = Connected ? "연결됨" : "끊김";
         if (snapshot.Paused) Connection += " · 전체화면 일시 정지";
+        DuckingStatus = snapshot.Ducking ? "알림 재생 중 · 마우스 진동 일시 정지" : "";
+        IsDucking = snapshot.Ducking; Raise(nameof(IsDucking)); Raise(nameof(DuckingStatus));
         Profile = snapshot.Profile; Process = string.IsNullOrEmpty(snapshot.Process) ? "외부 앱을 기다리는 중" : snapshot.Process;
         var profile = config.Profiles.FirstOrDefault(p => p.Name == snapshot.Profile);
         Inheritance = profile?.Match == null ? "기본 규칙" : profile.InheritDefault ? "Default 규칙 상속" : "독립 규칙";
@@ -54,6 +58,7 @@ public sealed class EventRow
     public string Waveform => Source.Waveform;
     public string Latency => Source.LatencyMs is double ms ? $"{ms:F1} ms" : "—";
     public string Result => Source.Result;
+    public string Repeat => Source.Repeat ?? "";
     public string AgentSourceLabel => Source.Source ?? "";
     public string Project => Source.Project ?? "";
     public string Classification => Source.Classification ?? "";
@@ -61,5 +66,5 @@ public sealed class EventRow
     public string ToolName => Source.ToolName ?? "";
     public string AppliedMapping => Source.AppliedMapping ?? "";
     public InputIcon Icon => InputLabels.Icon(Source.Event);
-    public string ColorResource => Result switch { "sent" => "ConnectedBrush", "throttled" => "WarningBrush", "error" => "ErrorBrush", "dropped" => "WarningBrush", _ => "SecondaryBrush" };
+    public string ColorResource => Result switch { "sent" => "ConnectedBrush", "throttled" => "WarningBrush", "error" => "ErrorBrush", "dropped" => "WarningBrush", "ducked" => "SecondaryBrush", _ => "SecondaryBrush" };
 }

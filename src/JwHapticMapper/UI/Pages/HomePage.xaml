@@ -44,6 +44,7 @@
               <TextBlock Grid.Column="1" Text="{Binding Connection}" Style="{StaticResource SectionTitle}" Margin="0"/>
             </Grid>
             <TextBlock Text="127.0.0.1:47800" Style="{StaticResource Secondary}"/>
+            <TextBlock Text="{Binding DuckingStatus}" Style="{StaticResource Secondary}" Margin="0,8,0,0" Visibility="{Binding IsDucking, Converter={StaticResource BoolVisibility}}"/>
             <TextBlock Text="{Binding Responses}" Style="{StaticResource Secondary}" Margin="0,8,0,0"/>
           </StackPanel>
         </Border>

@@ -65,6 +65,20 @@
     </ui:CardExpander.Header>
     <StackPanel>
       <local:ActionEditor DataContext="{Binding Pattern}" IsEnabled="{Binding CanEditAction}"/>
+      <StackPanel Visibility="{Binding DataContext.CanRepeat, RelativeSource={RelativeSource AncestorType=local:AgentMappingRow}, Converter={StaticResource BoolVisibility}}" Margin="0,16,0,0" DataContext="{Binding Repeat}">
+        <ui:CardControl Style="{StaticResource GroupRow}">
+          <ui:CardControl.Header><StackPanel><TextBlock Text="확인할 때까지 반복" Style="{StaticResource RowTitle}"/><TextBlock Text="Claude · Codex 공통 · 같은 세션의 다음 이벤트 또는 대상 앱에서 새 입력 시 중지" Style="{StaticResource Secondary}"/></StackPanel></ui:CardControl.Header>
+          <ui:ToggleSwitch IsChecked="{Binding Enabled}" MinHeight="36"/>
+        </ui:CardControl>
+        <ui:CardControl Style="{StaticResource GroupRow}" IsEnabled="{Binding Enabled}">
+          <ui:CardControl.Header><TextBlock Text="반복 간격" Style="{StaticResource RowTitle}"/></ui:CardControl.Header>
+          <StackPanel><StackPanel Orientation="Horizontal"><TextBox Text="{Binding IntervalSec, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource NumberInput}"/><TextBlock Text="초" Style="{StaticResource UnitLabel}"/></StackPanel><TextBlock Text="1–3600 초" Style="{StaticResource RangeText}"/></StackPanel>
+        </ui:CardControl>
+        <ui:CardControl Style="{StaticResource GroupRow}" IsEnabled="{Binding Enabled}">
+          <ui:CardControl.Header><StackPanel><TextBlock Text="최대 추가 재생" Style="{StaticResource RowTitle}"/><TextBlock Text="첫 알림 이후 반복 횟수" Style="{StaticResource Secondary}"/></StackPanel></ui:CardControl.Header>
+          <StackPanel><StackPanel Orientation="Horizontal"><TextBox Text="{Binding MaxRepeats, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource NumberInput}"/><TextBlock Text="회" Style="{StaticResource UnitLabel}"/></StackPanel><TextBlock Text="1–100 회" Style="{StaticResource RangeText}"/></StackPanel>
+        </ui:CardControl>
+      </StackPanel>
       <StackPanel Visibility="{Binding HasConditions, Converter={StaticResource BoolVisibility}}" Margin="0,16,0,0">
         <TextBlock Text="프로젝트 조건 · 위에서부터 첫 매칭 적용" Style="{StaticResource SectionTitle}"/>
         <TextBlock Text="공통 따르기에서도 조건이 우선합니다. 끄기는 조건까지 포함해 알림을 끕니다." Style="{StaticResource Secondary}" Margin="0,0,0,12"/>

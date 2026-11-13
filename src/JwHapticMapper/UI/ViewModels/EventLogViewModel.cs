@@ -16,7 +16,7 @@ public sealed class EventLogViewModel : ObservableObject
 {
     private EventResult[] _snapshot = Array.Empty<EventResult>();
     private readonly HashSet<EventResult> _cleared = new(ReferenceEqualityComparer.Instance);
-    public ResultFilter[] Filters { get; } = new[] { "sent", "throttled", "dropped", "disabled", "error" }.Select(n => new ResultFilter(n)).ToArray();
+    public ResultFilter[] Filters { get; } = new[] { "sent", "throttled", "dropped", "disabled", "error", "ducked" }.Select(n => new ResultFilter(n)).ToArray();
     public EventRow[] Rows => _snapshot.Where(r => !_cleared.Contains(r) && Filters.Any(f => f.Name == r.Result && f.Selected)).Select(r => new EventRow(r)).ToArray();
     public bool Empty => Rows.Length == 0;
     public RelayCommand ClearCommand { get; }

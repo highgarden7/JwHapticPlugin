@@ -83,6 +83,16 @@ internal static class LayoutChecks
                 }
                 if (page is IntegrationsPage)
                 {
+                    var approval = view.Editor.AgentMappings.CommonRows.Single(r => r.Key == "approval");
+                    approval.Expanded = true; approval.Repeat.Enabled = true; Layout();
+                    var approvalControl = Descendants(content).OfType<AgentMappingRow>().Single(c => ReferenceEquals(c.DataContext, approval));
+                    scroll.ScrollToVerticalOffset(approvalControl.TranslatePoint(new Point(), content).Y); Layout();
+                    Check(Descendants(approvalControl).OfType<TextBox>().Count(c => Shown(c, approvalControl) && c.DataContext is RepeatOptionsViewModel) == 2, $"{width} repeat controls visible and bound");
+                    Check(approval.Repeat.Enabled && Descendants(approvalControl).OfType<Wpf.Ui.Controls.ToggleSwitch>().Single(c => c.DataContext is RepeatOptionsViewModel).IsChecked == true, $"{width} repeat toggle reflects draft");
+                    Capture(page, Path.Combine(output, $"{width}-AgentRepeat.png")); approval.Expanded = false;
+                    var duck = Descendants(content).OfType<Wpf.Ui.Controls.CardExpander>().Single(c => c.Name == "DuckingOptionsExpander");
+                    duck.IsExpanded = true; Layout(); scroll.ScrollToVerticalOffset(duck.TranslatePoint(new Point(), content).Y); Layout();
+                    Capture(page, Path.Combine(output, $"{width}-AgentDucking.png")); duck.IsExpanded = false;
                     var row = view.Editor.AgentMappings.Sources[0].Rows.Single(r => r.Key == "question"); row.Mode = AgentMappingMode.custom; row.Expanded = true;
                     row.AddConditionCommand.Execute(null); row.Conditions.Last().CwdContains = "stayg"; Layout();
                     var control = Descendants(content).OfType<AgentMappingRow>().First(c => ReferenceEquals(c.DataContext, row));

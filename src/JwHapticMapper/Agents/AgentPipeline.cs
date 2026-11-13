@@ -40,10 +40,10 @@ public sealed class AgentPipeline
         AppLog.Write($"Agent source={input.Source} event={input.Kind} hook={JsonSerializer.Serialize(input.HookEvent)} tool={JsonSerializer.Serialize(input.ToolName)} project={JsonSerializer.Serialize(input.Project)} cwd={JsonSerializer.Serialize(input.Cwd)}");
         if (input.Kind != AgentEventKind.Unknown)
         {
-            if (_duplicates.ShouldDrop(input, config.AgentMappings.Options.Dedupe)) { _dispatcher.AgentSuppressed(input); AppLog.Write("AgentDone suppressed after attention event"); }
+            if (_duplicates.ShouldDrop(input, config.AgentMappings.Options.Dedupe)) { _dispatcher.ObserveAgent(input); _dispatcher.AgentSuppressed(input); AppLog.Write("AgentDone suppressed after attention event"); }
             else if (!_dispatcher.SubmitAgent(input)) { _dispatcher.AgentSuppressed(input); AppLog.Write("Agent dispatcher queue full"); }
         }
-        else _dispatcher.AgentIgnored(input);
+        else { _dispatcher.ObserveAgent(input); _dispatcher.AgentIgnored(input); }
         return input;
     }
 }

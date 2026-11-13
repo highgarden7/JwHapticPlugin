@@ -16,6 +16,8 @@ public sealed class AgentMappingEditorViewModel : ObservableObject
     public AgentMappingSourceViewModel[] Sources { get; }
     public AgentNotificationOptionsViewModel Options { get; }
     public bool Enabled => true;
+    private Dictionary<string, AgentRepeatOptions> _repeat = new();
+    public RepeatOptionsViewModel RepeatFor(string key) => new(_repeat.TryGetValue(key, out var value) ? value : new(), Changed);
     private Dictionary<string, AgentLegacyRuleOptions> _legacy = new();
     private bool _advanced;
     public bool AdvancedExpanded { get => _advanced; set => Set(ref _advanced, value); }
@@ -29,7 +31,7 @@ public sealed class AgentMappingEditorViewModel : ObservableObject
     public IEnumerable<AgentMappingRowViewModel> AllRows => CommonRows.Concat(Sources.SelectMany(s => s.Rows.Concat(s.RawRows)));
     public void Load(AgentMappings mappings)
     {
-        _legacy = AppConfig.Clone(mappings.Options.RuleOptions); CommonRows.Clear();
+        _legacy = AppConfig.Clone(mappings.Options.RuleOptions); _repeat = AppConfig.Clone(mappings.Options.Repeat); CommonRows.Clear();
         foreach (var definition in AgentEventCatalog.Normalized)
         {
             mappings.Common.TryGetValue(definition.Key, out var action);
@@ -49,8 +51,13 @@ public sealed class AgentMappingEditorViewModel : ObservableObject
     public AgentMappings ToMappings() => new()
     {
         Common = CommonRows.ToDictionary(r => r.Key, r => r.Enabled ? r.Pattern.ToAction() : null),
-        Claude = Entries(Sources[0]), Codex = Entries(Sources[1]), Options = Options.ToOptions(AppConfig.Clone(_legacy))
+        Claude = Entries(Sources[0]), Codex = Entries(Sources[1]), Options = ComposeOptions()
     };
+    private AgentMappingOptions ComposeOptions()
+    {
+        var options = Options.ToOptions(AppConfig.Clone(_legacy));
+        options.Repeat = CommonRows.Where(r => r.CanRepeat).ToDictionary(r => r.Key, r => r.Repeat.ToOptions()); return options;
+    }
     private static Dictionary<string, AgentMappingEntry> Entries(AgentMappingSourceViewModel source) => source.Rows.Concat(source.RawRows).Where(r => r.ShouldPersist).ToDictionary(r => r.Key, r => r.ToEntry());
     public void Changed()
     {
@@ -88,6 +95,8 @@ public sealed class AgentMappingRowViewModel : ObservableObject
     public string Description => Supported ? Definition.Description : Definition.Restriction.Length > 0 ? Definition.Restriction : Source == "codex" && Key == "subagentStop" ? "정규화 미지원 · 고급 원본 SubagentStop에서 지정" : "이 에이전트는 지원 안 함";
     public ActionEditorViewModel Pattern { get; }
     public ObservableCollection<AgentConditionViewModel> Conditions { get; } = new();
+    public bool CanRepeat => IsCommon && Key is "approval" or "question";
+    public RepeatOptionsViewModel Repeat { get; }
     public bool HasConditions => !IsCommon && Supported;
     public bool Expanded { get => _expanded; set { if (Set(ref _expanded, value) && value) _owner.Expand(this); } }
     public bool Enabled { get => IsCommon ? _enabled : Mode != AgentMappingMode.off; set { if (IsCommon) { if (Set(ref _enabled, value)) Changed(); } else Mode = value ? AgentMappingMode.custom : AgentMappingMode.off; } }
@@ -115,7 +124,7 @@ public sealed class AgentMappingRowViewModel : ObservableObject
     public RelayCommand AddConditionCommand { get; }
     public AgentMappingRowViewModel(AgentMappingEditorViewModel owner, AgentEventDefinition definition, string source, HapticAction? common, AgentMappingEntry? entry)
     {
-        _owner = owner; Definition = definition; Source = source; _explicit = entry != null; _enabled = common != null; _hasAction = entry?.Action != null; _mode = entry?.Mode ?? (IsRaw ? AgentMappingMode.off : AgentMappingMode.inherit);
+        _owner = owner; Definition = definition; Source = source; Repeat = owner.RepeatFor(definition.Key); _explicit = entry != null; _enabled = common != null; _hasAction = entry?.Action != null; _mode = entry?.Mode ?? (IsRaw ? AgentMappingMode.off : AgentMappingMode.inherit);
         var fallback = common ?? entry?.Action ?? (owner.CommonRows.FirstOrDefault(r => r.Key == Key) is { Enabled: true } shared ? shared.Pattern.ToAction() : new HapticAction { Waveform = Key == "subagentStop" ? "completed" : "knock" });
         Pattern = new(owner.Editor.Waveforms, fallback, () => { if (!IsCommon) _hasAction = true; Changed(); }, owner.Editor.Error);
         foreach (var condition in entry?.Conditions ?? new()) Conditions.Add(new(this, owner.Editor, condition));
@@ -159,7 +168,12 @@ public sealed class AgentConditionViewModel : ObservableObject
 public sealed class AgentNotificationOptionsViewModel : ObservableObject
 {
     private readonly AgentMappingEditorViewModel _owner;
-    private bool _suppress, _dedupe = true;
+    private bool _suppress, _dedupe = true, _duck = true;
+    private string _preGap = "150", _tail = "600", _assumed = "250";
+    public bool Ducking { get => _duck; set { if (Set(ref _duck, value)) _owner.Changed(); } }
+    public string PreGapMs { get => _preGap; set { if (Set(ref _preGap, value)) _owner.Changed(); } }
+    public string TailMs { get => _tail; set { if (Set(ref _tail, value)) _owner.Changed(); } }
+    public string WaveformAssumedMs { get => _assumed; set { if (Set(ref _assumed, value)) _owner.Changed(); } }
     private string _processes = "", _seconds = "10", _attention = "1500", _question = "3000";
     public bool Suppress { get => _suppress; set { if (Set(ref _suppress, value)) { _owner.ResetLegacySuppression(); _owner.Changed(); } } }
     public bool Dedupe { get => _dedupe; set { if (Set(ref _dedupe, value)) _owner.Changed(); } }
@@ -170,13 +184,28 @@ public sealed class AgentNotificationOptionsViewModel : ObservableObject
     public AgentNotificationOptionsViewModel(AgentMappingEditorViewModel owner) => _owner = owner;
     public void Load(AgentMappingOptions options)
     {
+        _duck = options.Ducking.Enabled; _preGap = options.Ducking.PreGapMs.ToString(); _tail = options.Ducking.TailMs.ToString(); _assumed = options.Ducking.WaveformAssumedMs.ToString();
+        foreach (string name in new[] { nameof(Ducking), nameof(PreGapMs), nameof(TailMs), nameof(WaveformAssumedMs) }) Raise(name);
         _suppress = options.SuppressWhenForeground.Enabled; _processes = string.Join(", ", options.SuppressWhenForeground.ProcessNames); _seconds = options.SuppressWhenForeground.ActiveInputSeconds.ToString();
         _dedupe = options.Dedupe.Enabled; _attention = options.Dedupe.AttentionMs.ToString(); _question = options.Dedupe.CodexQuestionMs.ToString();
         foreach (string name in new[] { nameof(Suppress), nameof(Processes), nameof(ActiveSeconds), nameof(Dedupe), nameof(AttentionMs), nameof(CodexQuestionMs) }) Raise(name);
     }
     public AgentMappingOptions ToOptions(Dictionary<string, AgentLegacyRuleOptions> legacy) => new()
     {
+        Ducking = new() { Enabled = Ducking, PreGapMs = int.Parse(PreGapMs), TailMs = int.Parse(TailMs), WaveformAssumedMs = int.Parse(WaveformAssumedMs) },
         SuppressWhenForeground = new() { Enabled = Suppress, ProcessNames = Processes.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList(), ActiveInputSeconds = int.Parse(ActiveSeconds) },
         Dedupe = new() { Enabled = Dedupe, AttentionMs = int.Parse(AttentionMs), CodexQuestionMs = int.Parse(CodexQuestionMs) }, RuleOptions = legacy
     };
+}
+
+public sealed class RepeatOptionsViewModel : ObservableObject
+{
+    private readonly Action _changed;
+    private bool _enabled;
+    private string _interval, _max;
+    public bool Enabled { get => _enabled; set { if (Set(ref _enabled, value)) _changed(); } }
+    public string IntervalSec { get => _interval; set { if (Set(ref _interval, value)) _changed(); } }
+    public string MaxRepeats { get => _max; set { if (Set(ref _max, value)) _changed(); } }
+    public RepeatOptionsViewModel(AgentRepeatOptions options, Action changed) { _enabled = options.Enabled; _interval = options.IntervalSec.ToString(); _max = options.MaxRepeats.ToString(); _changed = changed; }
+    public AgentRepeatOptions ToOptions() => new() { Enabled = Enabled, IntervalSec = int.Parse(IntervalSec), MaxRepeats = int.Parse(MaxRepeats) };
 }

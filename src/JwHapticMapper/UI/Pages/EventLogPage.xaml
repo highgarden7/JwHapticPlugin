@@ -71,6 +71,7 @@
                   </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
+              <DataGridTextColumn Header="반복" Binding="{Binding Repeat}" Width="100"/>
               <DataGridTextColumn Header="프로필" Binding="{Binding Profile}" Width="140"/>
               <DataGridTemplateColumn Header="웨이브폼" Width="220">
                 <DataGridTemplateColumn.CellTemplate>

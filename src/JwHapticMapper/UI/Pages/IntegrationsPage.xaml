@@ -56,6 +56,7 @@
                   </StackPanel>
                 </ui:CardControl.Header>
                 <WrapPanel MaxWidth="268">
+                  <Button Command="{Binding ClickTestCommand}" Margin="0,4,8,4"><TextBlock Text="클릭하면서 테스트"/></Button>
                   <Button Command="{Binding InstallCommand}" Margin="0,4,8,4">
                     <TextBlock Text="hook 설치"/>
                   </Button>
@@ -140,6 +141,20 @@
       </ui:CardExpander>
       <StackPanel DataContext="{Binding Mappings}">
         <TextBlock Text="알림 옵션" Style="{StaticResource SectionTitle}"/>
+        <ui:CardExpander x:Name="DuckingOptionsExpander" Style="{StaticResource RuleExpander}" CornerRadius="12,12,0,0">
+          <ui:CardExpander.Header>
+            <Grid Margin="16,14"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+              <StackPanel Margin="0,0,16,0"><TextBlock Text="알림 중 마우스 진동 멈추기" Style="{StaticResource RowTitle}"/><TextBlock Text="앞 공백 → 알림 → 뒤 정지 동안 마우스 진동을 생략합니다." Style="{StaticResource Secondary}"/></StackPanel>
+              <ui:ToggleSwitch Grid.Column="1" IsChecked="{Binding Options.Ducking}" MinHeight="36"/>
+            </Grid>
+          </ui:CardExpander.Header>
+          <StackPanel IsEnabled="{Binding Options.Ducking}">
+            <ui:CardControl Style="{StaticResource GroupRow}"><ui:CardControl.Header><TextBlock Text="앞 공백" Style="{StaticResource RowTitle}"/></ui:CardControl.Header><StackPanel><StackPanel Orientation="Horizontal"><TextBox Text="{Binding Options.PreGapMs, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource NumberInput}"/><TextBlock Text="ms" Style="{StaticResource UnitLabel}"/></StackPanel><TextBlock Text="0–10000 ms" Style="{StaticResource RangeText}"/></StackPanel></ui:CardControl>
+            <ui:CardControl Style="{StaticResource GroupRow}"><ui:CardControl.Header><TextBlock Text="뒤 정지" Style="{StaticResource RowTitle}"/></ui:CardControl.Header><StackPanel><StackPanel Orientation="Horizontal"><TextBox Text="{Binding Options.TailMs, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource NumberInput}"/><TextBlock Text="ms" Style="{StaticResource UnitLabel}"/></StackPanel><TextBlock Text="0–60000 ms" Style="{StaticResource RangeText}"/></StackPanel></ui:CardControl>
+            <ui:CardControl Style="{StaticResource GroupRow}"><ui:CardControl.Header><StackPanel><TextBlock Text="웨이브폼 가정 길이" Style="{StaticResource RowTitle}"/><TextBlock Text="길이를 제공하지 않는 플러그인에 적용할 재생 시간" Style="{StaticResource Secondary}"/></StackPanel></ui:CardControl.Header><StackPanel><StackPanel Orientation="Horizontal"><TextBox Text="{Binding Options.WaveformAssumedMs, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource NumberInput}"/><TextBlock Text="ms" Style="{StaticResource UnitLabel}"/></StackPanel><TextBlock Text="1–10000 ms" Style="{StaticResource RangeText}"/></StackPanel></ui:CardControl>
+          </StackPanel>
+        </ui:CardExpander>
+
         <ui:CardControl Style="{StaticResource GroupRow}" CornerRadius="12,12,0,0">
           <ui:CardControl.Header>
             <StackPanel>

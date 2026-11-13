@@ -34,10 +34,25 @@ public sealed class AgentLegacyRuleOptions
     public int MinIntervalMs { get; set; } = 300;
     public bool SuppressWhenForeground { get; set; }
 }
+public sealed class AgentDuckingOptions
+{
+    public bool Enabled { get; set; } = true;
+    public int PreGapMs { get; set; } = 150;
+    public int TailMs { get; set; } = 600;
+    public int WaveformAssumedMs { get; set; } = 250;
+}
+public sealed class AgentRepeatOptions
+{
+    public bool Enabled { get; set; }
+    public int IntervalSec { get; set; } = 20;
+    public int MaxRepeats { get; set; } = 3;
+}
 public sealed class AgentMappingOptions
 {
     public AgentSuppressionOptions SuppressWhenForeground { get; set; } = new();
     public AgentDedupeOptions Dedupe { get; set; } = new();
+    public AgentDuckingOptions Ducking { get; set; } = new();
+    public Dictionary<string, AgentRepeatOptions> Repeat { get; set; } = new() { ["approval"] = new(), ["question"] = new() };
     public Dictionary<string, AgentLegacyRuleOptions> RuleOptions { get; set; } = new();
 }
 public sealed class AgentMappings
@@ -66,6 +81,8 @@ public sealed class AgentMappings
                 if (entry.Conditions.Any(c => c == null || string.IsNullOrWhiteSpace(c.CwdContains) || c.CwdContains.Length > 512)) throw new JsonException("Project conditions require non-empty cwdContains (max 512)");
             }
         foreach (var action in Actions) AppConfig.ValidateAction(action, 10000);
+        var duck = Options.Ducking;
+        if (duck == null || duck.PreGapMs is < 0 or > 10000 || duck.TailMs is < 0 or > 60000 || duck.WaveformAssumedMs is < 1 or > 10000 || Options.Repeat == null || Options.Repeat.Any(p => p.Key is not ("approval" or "question") || p.Value == null || p.Value.IntervalSec is < 1 or > 3600 || p.Value.MaxRepeats is < 1 or > 100)) throw new JsonException("Invalid ducking or repeat options");
         var foreground = Options.SuppressWhenForeground; var dedupe = Options.Dedupe;
         if (foreground.ProcessNames == null || foreground.ProcessNames.Any(string.IsNullOrWhiteSpace) || foreground.ActiveInputSeconds is < 0 or > 3600 || dedupe.AttentionMs is < 0 or > 60000 || dedupe.CodexQuestionMs is < 0 or > 60000 || Options.RuleOptions.Count > 512 || Options.RuleOptions.Any(p => p.Value == null || p.Value.MinIntervalMs is < 0 or > 60000 || !ValidRuleKey(p.Key))) throw new JsonException("Invalid notification options");
     }

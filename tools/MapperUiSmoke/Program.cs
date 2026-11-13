@@ -44,6 +44,15 @@ internal static class Program
         Check(new WaveformItem("subtle_collision").Description == "가벼운 접촉, 휠 노치에 적합" && new WaveformItem("new_waveform").Description == "", "waveform descriptions and unknown fallback");
         shell.Settings.LongPress = "700"; Check(editor.Dirty, "settings share draft dirty state");
         editor.RevertCommand.Execute(null); Check(!editor.Dirty && shell.Settings.LongPress == "500", "Revert restores all pages");
+        var approval = editor.AgentMappings.CommonRows.Single(r => r.Key == "approval");
+        Check(approval.CanRepeat && editor.AgentMappings.CommonRows.Single(r => r.Key == "question").CanRepeat && !editor.AgentMappings.CommonRows.Single(r => r.Key == "stop").CanRepeat, "repeat options only on approval and question");
+        approval.Repeat.Enabled = true; approval.Repeat.IntervalSec = "25";
+        Check(editor.Dirty && editor.AgentMappings.ToMappings().Options.Repeat["approval"].IntervalSec == 25, "repeat options join shared draft");
+        editor.AgentMappings.Options.PreGapMs = "200";
+        Check(editor.AgentMappings.ToMappings().Options.Ducking.PreGapMs == 200, "ducking options round-trip");
+        editor.RevertCommand.Execute(null);
+        Check(!editor.Dirty && editor.AgentMappings.Options.PreGapMs == "150" && !editor.AgentMappings.CommonRows.Single(r => r.Key == "approval").Repeat.Enabled, "Revert restores ducking and repeat defaults");
+        Check(shell.EventLog.Filters.Any(f => f.Name == "ducked"), "ducked result filter exists");
         var agent = shell.Editor.AgentMappings.Sources[0].Rows.Single(r => r.Key == "question");
         agent.Mode = AgentMappingMode.custom; agent.Pattern.Waveform = "damp_collision";
         agent.AddConditionCommand.Execute(null); agent.Conditions[0].CwdContains = "stayg";
