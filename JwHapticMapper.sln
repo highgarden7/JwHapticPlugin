@@ -7,6 +7,10 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{827E0CD3-B72
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "JwHapticMapper", "src\JwHapticMapper\JwHapticMapper.csproj", "{C4627769-BC3D-4FE6-9499-B7F3E3F3F563}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{0AB3BF05-4346-4AA6-1389-037BE0695223}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AgentHooks.Tests", "tests\AgentHooks.Tests\AgentHooks.Tests.csproj", "{F7FED3B1-81F2-44D9-AFCB-E1964E8F027B}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -29,11 +33,24 @@ Global
 		{C4627769-BC3D-4FE6-9499-B7F3E3F3F563}.Release|x64.Build.0 = Release|Any CPU
 		{C4627769-BC3D-4FE6-9499-B7F3E3F3F563}.Release|x86.ActiveCfg = Release|Any CPU
 		{C4627769-BC3D-4FE6-9499-B7F3E3F3F563}.Release|x86.Build.0 = Release|Any CPU
+		{F7FED3B1-81F2-44D9-AFCB-E1964E8F027B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F7FED3B1-81F2-44D9-AFCB-E1964E8F027B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F7FED3B1-81F2-44D9-AFCB-E1964E8F027B}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{F7FED3B1-81F2-44D9-AFCB-E1964E8F027B}.Debug|x64.Build.0 = Debug|Any CPU
+		{F7FED3B1-81F2-44D9-AFCB-E1964E8F027B}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{F7FED3B1-81F2-44D9-AFCB-E1964E8F027B}.Debug|x86.Build.0 = Debug|Any CPU
+		{F7FED3B1-81F2-44D9-AFCB-E1964E8F027B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F7FED3B1-81F2-44D9-AFCB-E1964E8F027B}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F7FED3B1-81F2-44D9-AFCB-E1964E8F027B}.Release|x64.ActiveCfg = Release|Any CPU
+		{F7FED3B1-81F2-44D9-AFCB-E1964E8F027B}.Release|x64.Build.0 = Release|Any CPU
+		{F7FED3B1-81F2-44D9-AFCB-E1964E8F027B}.Release|x86.ActiveCfg = Release|Any CPU
+		{F7FED3B1-81F2-44D9-AFCB-E1964E8F027B}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{C4627769-BC3D-4FE6-9499-B7F3E3F3F563} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
+		{F7FED3B1-81F2-44D9-AFCB-E1964E8F027B} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 	EndGlobalSection
 EndGlobal

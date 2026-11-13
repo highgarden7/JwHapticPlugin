@@ -10,6 +10,7 @@ using JwHapticMapper.Config;
 using JwHapticMapper.Haptics;
 using JwHapticMapper.Input;
 using JwHapticMapper.UI;
+using JwHapticMapper.Agents;
 using Forms = System.Windows.Forms;
 
 namespace JwHapticMapper;
@@ -33,6 +34,7 @@ public partial class App : Application
     private ForegroundMonitor? _foreground;
     private TrayIcons? _icons;
     private string _trayState = "";
+    private AgentHttpServer? _agentServer;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
@@ -54,7 +56,14 @@ public partial class App : Application
             _hook = new MouseHook(channel.Writer);
             await _hook.StartAsync();
             _worker = Task.Run(() => _dispatcher.RunAsync(_stop.Token));
-            _window = new StatusWindow(_dispatcher, SetEnabled, CheckConnectionAsync);
+            var agentPipeline = new AgentPipeline(_dispatcher);
+            _agentServer = new AgentHttpServer(payload => { var input = agentPipeline.Process(payload); _agentServer?.Classified(input); return Task.CompletedTask; }, () => agentPipeline.CodexToolObserved);
+            _agentServer.Start();
+            _window = new StatusWindow(_dispatcher, SetEnabled, CheckConnectionAsync, _agentServer, async source =>
+            {
+                using var body = new StringContent(JsonSerializer.Serialize(new { hook_event_name = "Stop", session_id = "JwHapticMapper-test-" + Guid.NewGuid(), cwd = Environment.CurrentDirectory, last_assistant_message = "Sample response ended." }), System.Text.Encoding.UTF8, "application/json");
+                using var response = await _http.PostAsync(AgentHttpServer.Address + "agent/" + source, body, _stop.Token); response.EnsureSuccessStatusCode();
+            });
             _watcher = new ConfigWatcher(config => Dispatcher.InvokeAsync(() =>
             {
                 if (_exiting) return;
@@ -109,6 +118,7 @@ public partial class App : Application
         _timer?.Stop();
         _watcher?.Dispose();
         _hook?.Dispose();
+        if (_agentServer != null) { await _agentServer.DisposeAsync(); _agentServer = null; }
         _stop.Cancel();
         if (_worker != null) await _worker;
         _foreground?.Dispose();
@@ -121,6 +131,7 @@ public partial class App : Application
         _watcher?.Dispose();
         _foreground?.Dispose();
         _hook?.Dispose();
+        _agentServer?.DisposeAsync().AsTask().GetAwaiter().GetResult();
         _stop.Cancel();
         _tray?.Dispose();
         _icons?.Dispose();

@@ -20,7 +20,7 @@ if (args.Contains("--write-examples"))
     sample.Default.Rules.Single(r => r.Trigger.Type == TriggerType.DragEnd).Enabled = true;
     sample.Profiles.Add(new() { Name = "VS Code", Match = new() { ProcessNames = new() { "Code.exe" } }, Rules = new() { new() { Trigger = new() { Type = TriggerType.X1Down }, Action = new() { Waveform = null, Sequence = new() { new() { Waveform = "subtle_collision" }, new() { DelayMs = 80 }, new() { Waveform = "damp_collision" } } } } } });
     sample.Profiles.Add(new() { Name = "Browser", Match = new() { ProcessNames = new() { "chrome.exe", "msedge.exe", "firefox.exe" } }, Rules = new() { new() { Trigger = new() { Type = TriggerType.RightDown }, Action = new() { Waveform = "damp_state_change" } } } });
-    sample.Validate(); File.WriteAllText("src/JwHapticMapper/config.v2.example.json", System.Text.Json.JsonSerializer.Serialize(sample, AppConfig.Options));
+    sample.Validate(); File.WriteAllText("src/JwHapticMapper/config.v3.example.json", System.Text.Json.JsonSerializer.Serialize(sample, AppConfig.Options));
 }
 
 static void Check(bool value, string name) { if (!value) throw new Exception(name); Console.WriteLine("PASS " + name); }
@@ -44,7 +44,7 @@ string folder = Path.Combine(Path.GetTempPath(), "MapperSmoke-" + Guid.NewGuid()
 try
 {
     File.WriteAllText(Path.Combine(folder, "config.json"), v1); var migrated = AppConfig.Read(folder);
-    Check(File.ReadAllText(Path.Combine(folder, "config.v1.bak")) == v1 && migrated.Version == 2 && !migrated.Enabled && migrated.Default.Rules.Single().MinIntervalMs == 42, "v1 migration preserves original and values");
+    Check(File.ReadAllText(Path.Combine(folder, "config.v1.bak")) == v1 && migrated.Version == 3 && !migrated.Enabled && migrated.Default.Rules.Single(r => r.Trigger.Type == TriggerType.LeftDown).MinIntervalMs == 42, "v1 migration preserves original and values");
     AppConfig.Read(folder); Check(File.ReadAllText(Path.Combine(folder, "config.v1.bak")) == v1, "migration idempotent");
 }
 finally { Directory.Delete(folder, true); }

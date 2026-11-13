@@ -11,7 +11,7 @@ if (-not $bundle.StartsWith($artifacts + [IO.Path]::DirectorySeparatorChar, [Str
 if (Test-Path -LiteralPath $bundle) { throw "Output already exists: $bundle" }
 if (-not (Test-Path -LiteralPath $PresetPath)) { throw 'Preset does not exist.' }
 $preset = Get-Content -LiteralPath $PresetPath -Raw -Encoding utf8 | ConvertFrom-Json
-if ($preset.version -ne 2) { throw 'A v2 preset is required.' }
+if ($preset.version -notin @(2, 3)) { throw 'A v2 or v3 preset is required.' }
 New-Item -ItemType Directory -Path $bundle -Force | Out-Null
 foreach ($folder in @('App', 'Setup', 'Plugin', 'Preset', 'Licenses')) { New-Item -ItemType Directory -Path (Join-Path $bundle $folder) | Out-Null }
 $payload = Join-Path $artifacts ($BundleName + '-plugin-build')

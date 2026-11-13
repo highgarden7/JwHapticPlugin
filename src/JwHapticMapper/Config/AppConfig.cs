@@ -7,14 +7,19 @@ using System.Text.Json.Serialization;
 using JwHapticMapper.Input;
 namespace JwHapticMapper.Config;
 
-public enum TriggerType { LeftDown, LeftUp, RightDown, RightUp, MiddleDown, WheelUp, WheelDown, X1Down, X2Down, DoubleClick, LongPress, DragStart, DragEnd }
+public enum TriggerType { LeftDown, LeftUp, RightDown, RightUp, MiddleDown, WheelUp, WheelDown, X1Down, X2Down, DoubleClick, LongPress, DragStart, DragEnd, AgentDone, AgentQuestion, AgentApproval, AgentIdle, AgentSubagentDone }
+public enum AgentSource { any, claude, codex }
+public enum CodexQuestionDetection { auto, tool, heuristic, off }
 public enum Modifier { Ctrl, Shift, Alt }
 public sealed class Trigger
 {
     public TriggerType Type { get; set; }
     public List<Modifier> Modifiers { get; set; } = new();
+    public AgentSource Source { get; set; } = AgentSource.any;
+    public bool IgnoreWhenForeground { get; set; }
+    [JsonIgnore] public bool IsAgent => Type >= TriggerType.AgentDone;
     [JsonIgnore] public ModifierKeys Keys => Modifiers.Aggregate(ModifierKeys.None, (a, m) => a | (m switch { Modifier.Ctrl => ModifierKeys.Ctrl, Modifier.Shift => ModifierKeys.Shift, _ => ModifierKeys.Alt }));
-    [JsonIgnore] public string Key => $"{Type}:{(int)Keys}";
+    [JsonIgnore] public string Key => IsAgent ? $"{Type}:{Source}" : $"{Type}:{(int)Keys}";
 }
 public sealed class SequenceStep
 {
@@ -55,7 +60,8 @@ public sealed class Profile
 }
 public sealed class AppConfig
 {
-    public int Version { get; set; } = 2;
+    public int Version { get; set; } = 3;
+    public AgentSettings Agents { get; set; } = new();
     public bool Enabled { get; set; } = true;
     public List<Profile> Profiles { get; set; } = new();
     public bool FullscreenAutoDisable { get; set; } = true;
@@ -70,19 +76,26 @@ public sealed class AppConfig
     [JsonIgnore] public Profile Default => Profiles.Single(p => p.Match == null);
     public static AppConfig Defaults() => new()
     {
-        Profiles = new() { new Profile { Rules = Enum.GetValues<TriggerType>().Select(t => new Rule
+        Profiles = new() { new Profile { Rules = Enum.GetValues<TriggerType>().Where(t => t < TriggerType.AgentDone).Select(t => new Rule
         {
             Trigger = new() { Type = t }, Action = new() { Waveform = t == TriggerType.RightDown ? "damp_collision" : "subtle_collision" },
             Enabled = t is TriggerType.LeftDown or TriggerType.LeftUp or TriggerType.RightDown or TriggerType.WheelUp or TriggerType.WheelDown
-        }).ToList() } }
+        }).Concat(AgentDefaults()).ToList() } }
     };
+    public static IEnumerable<Rule> AgentDefaults()
+    {
+        foreach (var type in Enum.GetValues<TriggerType>().Where(t => t >= TriggerType.AgentDone))
+            yield return new Rule { Trigger = new() { Type = type }, Enabled = type != TriggerType.AgentSubagentDone, MinIntervalMs = 300,
+                Action = type == TriggerType.AgentQuestion ? new() { Sequence = new() { new() { Waveform = "knock" }, new() { DelayMs = 120 }, new() { Waveform = "knock" } } } : new() { Waveform = type == TriggerType.AgentApproval ? "ringing" : type == TriggerType.AgentIdle ? "knock" : type == TriggerType.AgentDone ? "damp_state_change" : "completed" } };
+    }
     public static AppConfig Parse(string json, out bool migrated)
     {
         using var document = JsonDocument.Parse(json);
         var root = document.RootElement;
-        migrated = !root.TryGetProperty("version", out var version) || version.GetInt32() == 1;
+        int originalVersion = root.TryGetProperty("version", out var version) ? version.GetInt32() : 1;
+        migrated = originalVersion is 1 or 2;
         AppConfig config;
-        if (migrated)
+        if (originalVersion == 1)
         {
             config = new() { Enabled = !root.TryGetProperty("enabled", out var enabled) || enabled.GetBoolean(), Profiles = new() { new Profile() } };
             foreach (var m in root.GetProperty("mappings").EnumerateArray())
@@ -92,17 +105,26 @@ public sealed class AppConfig
             }
         }
         else config = JsonSerializer.Deserialize<AppConfig>(json, Options) ?? throw new JsonException("Empty config");
+        if (migrated)
+        {
+            config.Version = 3;
+            foreach (var rule in AgentDefaults()) if (!config.Default.Rules.Any(r => r.Trigger.Type == rule.Trigger.Type)) config.Default.Rules.Add(rule);
+        }
         config.Validate(); return config;
     }
     public static AppConfig Read(string folder)
     {
         string path = Path.Combine(folder, "config.json");
-        var config = Parse(File.ReadAllText(path), out bool migrated);
+        string original = File.ReadAllText(path);
+        var config = Parse(original, out bool migrated);
         if (migrated)
         {
-            string backup = Path.Combine(folder, "config.v1.bak");
-            if (!File.Exists(backup)) File.Copy(path, backup);
-            config.Save(folder); AppLog.Write("Migrated v1 config to v2; original retained as config.v1.bak");
+            using var doc = JsonDocument.Parse(original);
+            int oldVersion = doc.RootElement.TryGetProperty("version", out var old) ? old.GetInt32() : 1;
+            string backup = Path.Combine(folder, $"config.v{oldVersion}.bak");
+            if (File.Exists(backup)) backup += "-" + DateTime.Now.ToString("yyyyMMdd-HHmmss-fff") + "-" + Guid.NewGuid().ToString("N")[..6];
+            File.Copy(path, backup);
+            config.Save(folder); AppLog.Write($"Migrated v{oldVersion} config to v3; original retained as {backup}");
         }
         return config;
     }
@@ -121,7 +143,8 @@ public sealed class AppConfig
     }
     public void Validate(IReadOnlyCollection<string>? waveforms = null)
     {
-        if (Version != 2 || Profiles == null || Profiles.Count is < 1 or > 64 || Profiles.Any(p => p == null) || Profiles.Count(p => p.Match == null) != 1) throw new JsonException("Exactly one Default profile required (version 2)");
+        if (Version != 3 || Profiles == null || Profiles.Count is < 1 or > 64 || Profiles.Any(p => p == null) || Profiles.Count(p => p.Match == null) != 1) throw new JsonException("Exactly one Default profile required (version 3)");
+        if (Agents == null || !Enum.IsDefined(Agents.CodexQuestionDetection) || Agents.QuestionEndings == null || Agents.QuestionEndings.Count > 100 || Agents.QuestionEndings.Any(s => string.IsNullOrWhiteSpace(s) || s.Length > 100) || Agents.ForegroundProcesses == null || Agents.ForegroundProcesses.Any(string.IsNullOrWhiteSpace) || Agents.ActiveInputSeconds is < 0 or > 3600) throw new JsonException("Invalid agent settings");
         if (Default.Name != "Default" || Profiles.Any(p => string.IsNullOrWhiteSpace(p.Name)) || Profiles.GroupBy(p => p.Name, StringComparer.OrdinalIgnoreCase).Any(g => g.Count() > 1)) throw new JsonException("Profile names must be unique; unmatched profile must be named Default");
         var processes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var p in Profiles)
@@ -133,7 +156,9 @@ public sealed class AppConfig
             foreach (var r in p.Rules)
             {
                 if (r == null || r.Trigger == null || r.Trigger.Modifiers == null || !Enum.IsDefined(r.Trigger.Type) || r.Trigger.Modifiers.Any(m => !Enum.IsDefined(m)) || r.Trigger.Modifiers.Distinct().Count() != r.Trigger.Modifiers.Count || !keys.Add(r.Trigger.Key) || r.MinIntervalMs is < 0 or > 60000) throw new JsonException("Invalid or duplicate trigger/modifiers; interval must be 0–60000");
-                ValidateAction(r.Action, Default.SequenceMaxMs, waveforms);
+                if (!Enum.IsDefined(r.Trigger.Source) || r.Trigger.IsAgent && (r.Trigger.Modifiers.Count != 0 || p.Match != null)) throw new JsonException("Agent rules belong to Default and cannot use keyboard modifiers");
+                // Unknown agent waveforms remain configured but are disabled at runtime against /waveforms.
+                ValidateAction(r.Action, r.Trigger.IsAgent ? 10000 : Default.SequenceMaxMs, r.Trigger.IsAgent ? null : waveforms);
             }
         }
     }
@@ -143,4 +168,11 @@ public sealed class AppConfig
         if (action.Sequence != null && (action.Sequence.Count is < 1 or > 128 || action.Sequence.Any(s => s == null || (s.Waveform == null) == (s.DelayMs == null) || s.DelayMs is < 0) || action.Sequence.Sum(s => (long)(s.DelayMs ?? 0)) > maxMs)) throw new JsonException("Invalid sequence or total delay exceeds limit");
         foreach (string waveform in action.Waveforms) if (string.IsNullOrWhiteSpace(waveform) || (waveforms != null && !waveforms.Contains(waveform))) throw new JsonException($"Unknown waveform: {waveform}");
     }
+}
+public sealed class AgentSettings
+{
+    public CodexQuestionDetection CodexQuestionDetection { get; set; } = CodexQuestionDetection.auto;
+    public List<string> QuestionEndings { get; set; } = new() { "할까요?", "할까요", "인가요", "인가요?", "주세요", "주시겠어요", "하시겠습니까", "할래요" };
+    public List<string> ForegroundProcesses { get; set; } = new() { "Code.exe", "WindowsTerminal.exe" };
+    public int ActiveInputSeconds { get; set; } = 10;
 }

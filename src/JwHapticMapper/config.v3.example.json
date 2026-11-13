@@ -1,0 +1,373 @@
+{
+  "version": 3,
+  "agents": {
+    "codexQuestionDetection": "auto",
+    "questionEndings": [
+      "\uD560\uAE4C\uC694?",
+      "\uD560\uAE4C\uC694",
+      "\uC778\uAC00\uC694",
+      "\uC778\uAC00\uC694?",
+      "\uC8FC\uC138\uC694",
+      "\uC8FC\uC2DC\uACA0\uC5B4\uC694",
+      "\uD558\uC2DC\uACA0\uC2B5\uB2C8\uAE4C",
+      "\uD560\uB798\uC694"
+    ],
+    "foregroundProcesses": [
+      "Code.exe",
+      "WindowsTerminal.exe"
+    ],
+    "activeInputSeconds": 10
+  },
+  "enabled": true,
+  "profiles": [
+    {
+      "name": "Default",
+      "match": null,
+      "inheritDefault": true,
+      "rules": [
+        {
+          "trigger": {
+            "type": "LeftDown",
+            "modifiers": [],
+            "source": "any",
+            "ignoreWhenForeground": false
+          },
+          "action": {
+            "waveform": "subtle_collision"
+          },
+          "enabled": true,
+          "minIntervalMs": 30
+        },
+        {
+          "trigger": {
+            "type": "LeftUp",
+            "modifiers": [],
+            "source": "any",
+            "ignoreWhenForeground": false
+          },
+          "action": {
+            "waveform": "subtle_collision"
+          },
+          "enabled": true,
+          "minIntervalMs": 30
+        },
+        {
+          "trigger": {
+            "type": "RightDown",
+            "modifiers": [],
+            "source": "any",
+            "ignoreWhenForeground": false
+          },
+          "action": {
+            "waveform": "damp_collision"
+          },
+          "enabled": true,
+          "minIntervalMs": 30
+        },
+        {
+          "trigger": {
+            "type": "RightUp",
+            "modifiers": [],
+            "source": "any",
+            "ignoreWhenForeground": false
+          },
+          "action": {
+            "waveform": "subtle_collision"
+          },
+          "enabled": false,
+          "minIntervalMs": 30
+        },
+        {
+          "trigger": {
+            "type": "MiddleDown",
+            "modifiers": [],
+            "source": "any",
+            "ignoreWhenForeground": false
+          },
+          "action": {
+            "waveform": "subtle_collision"
+          },
+          "enabled": false,
+          "minIntervalMs": 30
+        },
+        {
+          "trigger": {
+            "type": "WheelUp",
+            "modifiers": [],
+            "source": "any",
+            "ignoreWhenForeground": false
+          },
+          "action": {
+            "waveform": "subtle_collision"
+          },
+          "enabled": true,
+          "minIntervalMs": 30
+        },
+        {
+          "trigger": {
+            "type": "WheelDown",
+            "modifiers": [],
+            "source": "any",
+            "ignoreWhenForeground": false
+          },
+          "action": {
+            "waveform": "subtle_collision"
+          },
+          "enabled": true,
+          "minIntervalMs": 30
+        },
+        {
+          "trigger": {
+            "type": "X1Down",
+            "modifiers": [],
+            "source": "any",
+            "ignoreWhenForeground": false
+          },
+          "action": {
+            "waveform": "subtle_collision"
+          },
+          "enabled": false,
+          "minIntervalMs": 30
+        },
+        {
+          "trigger": {
+            "type": "X2Down",
+            "modifiers": [],
+            "source": "any",
+            "ignoreWhenForeground": false
+          },
+          "action": {
+            "waveform": "subtle_collision"
+          },
+          "enabled": false,
+          "minIntervalMs": 30
+        },
+        {
+          "trigger": {
+            "type": "DoubleClick",
+            "modifiers": [],
+            "source": "any",
+            "ignoreWhenForeground": false
+          },
+          "action": {
+            "waveform": "subtle_collision"
+          },
+          "enabled": true,
+          "minIntervalMs": 30
+        },
+        {
+          "trigger": {
+            "type": "LongPress",
+            "modifiers": [],
+            "source": "any",
+            "ignoreWhenForeground": false
+          },
+          "action": {
+            "waveform": "subtle_collision"
+          },
+          "enabled": true,
+          "minIntervalMs": 30
+        },
+        {
+          "trigger": {
+            "type": "DragStart",
+            "modifiers": [],
+            "source": "any",
+            "ignoreWhenForeground": false
+          },
+          "action": {
+            "waveform": "subtle_collision"
+          },
+          "enabled": true,
+          "minIntervalMs": 30
+        },
+        {
+          "trigger": {
+            "type": "DragEnd",
+            "modifiers": [],
+            "source": "any",
+            "ignoreWhenForeground": false
+          },
+          "action": {
+            "waveform": "subtle_collision"
+          },
+          "enabled": true,
+          "minIntervalMs": 30
+        },
+        {
+          "trigger": {
+            "type": "AgentDone",
+            "modifiers": [],
+            "source": "any",
+            "ignoreWhenForeground": false
+          },
+          "action": {
+            "waveform": "damp_state_change"
+          },
+          "enabled": true,
+          "minIntervalMs": 300
+        },
+        {
+          "trigger": {
+            "type": "AgentQuestion",
+            "modifiers": [],
+            "source": "any",
+            "ignoreWhenForeground": false
+          },
+          "action": {
+            "sequence": [
+              {
+                "waveform": "knock"
+              },
+              {
+                "delayMs": 120
+              },
+              {
+                "waveform": "knock"
+              }
+            ]
+          },
+          "enabled": true,
+          "minIntervalMs": 300
+        },
+        {
+          "trigger": {
+            "type": "AgentApproval",
+            "modifiers": [],
+            "source": "any",
+            "ignoreWhenForeground": false
+          },
+          "action": {
+            "waveform": "ringing"
+          },
+          "enabled": true,
+          "minIntervalMs": 300
+        },
+        {
+          "trigger": {
+            "type": "AgentIdle",
+            "modifiers": [],
+            "source": "any",
+            "ignoreWhenForeground": false
+          },
+          "action": {
+            "waveform": "knock"
+          },
+          "enabled": true,
+          "minIntervalMs": 300
+        },
+        {
+          "trigger": {
+            "type": "AgentSubagentDone",
+            "modifiers": [],
+            "source": "any",
+            "ignoreWhenForeground": false
+          },
+          "action": {
+            "waveform": "completed"
+          },
+          "enabled": false,
+          "minIntervalMs": 300
+        },
+        {
+          "trigger": {
+            "type": "LeftDown",
+            "modifiers": [
+              "Ctrl"
+            ],
+            "source": "any",
+            "ignoreWhenForeground": false
+          },
+          "action": {
+            "waveform": "damp_collision"
+          },
+          "enabled": true,
+          "minIntervalMs": 30
+        }
+      ],
+      "wheel": {
+        "windowMs": 200,
+        "slowTicks": 4,
+        "stopMs": 150,
+        "endWaveform": "damp_state_change"
+      },
+      "longPressMs": 500,
+      "sequenceMaxMs": 1500
+    },
+    {
+      "name": "VS Code",
+      "match": {
+        "processNames": [
+          "Code.exe"
+        ]
+      },
+      "inheritDefault": true,
+      "rules": [
+        {
+          "trigger": {
+            "type": "X1Down",
+            "modifiers": [],
+            "source": "any",
+            "ignoreWhenForeground": false
+          },
+          "action": {
+            "sequence": [
+              {
+                "waveform": "subtle_collision"
+              },
+              {
+                "delayMs": 80
+              },
+              {
+                "waveform": "damp_collision"
+              }
+            ]
+          },
+          "enabled": true,
+          "minIntervalMs": 30
+        }
+      ],
+      "wheel": {
+        "windowMs": 200,
+        "slowTicks": 4,
+        "stopMs": 150
+      },
+      "longPressMs": 500,
+      "sequenceMaxMs": 1500
+    },
+    {
+      "name": "Browser",
+      "match": {
+        "processNames": [
+          "chrome.exe",
+          "msedge.exe",
+          "firefox.exe"
+        ]
+      },
+      "inheritDefault": true,
+      "rules": [
+        {
+          "trigger": {
+            "type": "RightDown",
+            "modifiers": [],
+            "source": "any",
+            "ignoreWhenForeground": false
+          },
+          "action": {
+            "waveform": "damp_state_change"
+          },
+          "enabled": true,
+          "minIntervalMs": 30
+        }
+      ],
+      "wheel": {
+        "windowMs": 200,
+        "slowTicks": 4,
+        "stopMs": 150
+      },
+      "longPressMs": 500,
+      "sequenceMaxMs": 1500
+    }
+  ],
+  "fullscreenAutoDisable": true
+}

@@ -9,6 +9,13 @@ public sealed class SettingsViewModel : ObservableObject
     public EditorWorkspace Editor { get; }
     private string _window = "200", _ticks = "4", _stop = "150", _long = "500", _max = "1500", _end = "subtle_collision";
     private bool _endEnabled, _fullscreen;
+    private string _questionEndings = "", _agentProcesses = "", _agentSeconds = "10";
+    private CodexQuestionDetection _codexDetection;
+    public string QuestionEndings { get => _questionEndings; set { if (Set(ref _questionEndings, value)) Editor.MarkDirty(); } }
+    public string AgentProcesses { get => _agentProcesses; set { if (Set(ref _agentProcesses, value)) Editor.MarkDirty(); } }
+    public string AgentActiveSeconds { get => _agentSeconds; set { if (Set(ref _agentSeconds, value)) Editor.MarkDirty(); } }
+    public CodexQuestionDetection CodexDetection { get => _codexDetection; set { if (Set(ref _codexDetection, value)) Editor.MarkDirty(); } }
+    public CodexQuestionDetection[] CodexModes { get; } = Enum.GetValues<CodexQuestionDetection>();
     public string WheelWindow { get => _window; set { if (Set(ref _window, value)) Editor.MarkDirty(); } }
     public string WheelTicks { get => _ticks; set { if (Set(ref _ticks, value)) Editor.MarkDirty(); } }
     public string WheelStop { get => _stop; set { if (Set(ref _stop, value)) Editor.MarkDirty(); } }
@@ -26,7 +33,7 @@ public sealed class SettingsViewModel : ObservableObject
     }
     private void RefreshWheel() { foreach (var p in Editor.Rules.Profiles) foreach (var r in p.Rules.Where(r => r.IsWheel)) r.Raise(nameof(r.WheelSummary)); }
     public void Load(AppConfig config)
-    { var p = config.Default; WheelWindow = p.Wheel.WindowMs.ToString(); WheelTicks = p.Wheel.SlowTicks.ToString(); WheelStop = p.Wheel.StopMs.ToString(); LongPress = p.LongPressMs.ToString(); SequenceMax = p.SequenceMaxMs.ToString(); EndEnabled = p.Wheel.EndWaveform != null; EndWaveform = p.Wheel.EndWaveform ?? "subtle_collision"; Fullscreen = config.FullscreenAutoDisable; }
+    { var p = config.Default; WheelWindow = p.Wheel.WindowMs.ToString(); WheelTicks = p.Wheel.SlowTicks.ToString(); WheelStop = p.Wheel.StopMs.ToString(); LongPress = p.LongPressMs.ToString(); SequenceMax = p.SequenceMaxMs.ToString(); EndEnabled = p.Wheel.EndWaveform != null; EndWaveform = p.Wheel.EndWaveform ?? "subtle_collision"; Fullscreen = config.FullscreenAutoDisable; QuestionEndings = string.Join(Environment.NewLine, config.Agents.QuestionEndings); AgentProcesses = string.Join(", ", config.Agents.ForegroundProcesses); AgentActiveSeconds = config.Agents.ActiveInputSeconds.ToString(); CodexDetection = config.Agents.CodexQuestionDetection; }
     public void Apply(AppConfig config)
-    { var p = config.Default; p.Wheel.WindowMs = int.Parse(WheelWindow); p.Wheel.SlowTicks = int.Parse(WheelTicks); p.Wheel.StopMs = int.Parse(WheelStop); p.Wheel.EndWaveform = EndEnabled ? EndWaveform : null; p.LongPressMs = int.Parse(LongPress); p.SequenceMaxMs = int.Parse(SequenceMax); config.FullscreenAutoDisable = Fullscreen; }
+    { var p = config.Default; p.Wheel.WindowMs = int.Parse(WheelWindow); p.Wheel.SlowTicks = int.Parse(WheelTicks); p.Wheel.StopMs = int.Parse(WheelStop); p.Wheel.EndWaveform = EndEnabled ? EndWaveform : null; p.LongPressMs = int.Parse(LongPress); p.SequenceMaxMs = int.Parse(SequenceMax); config.FullscreenAutoDisable = Fullscreen; config.Agents = new() { QuestionEndings = QuestionEndings.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList(), ForegroundProcesses = AgentProcesses.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList(), ActiveInputSeconds = int.Parse(AgentActiveSeconds), CodexQuestionDetection = CodexDetection }; }
 }

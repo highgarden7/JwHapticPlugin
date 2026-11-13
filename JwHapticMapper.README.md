@@ -1,6 +1,8 @@
-# JwHapticMapper — Step 5
+# JwHapticMapper — 에이전트 hook 연동 (v3)
 
-.NET 8 WPF 트레이 앱. 외부 NuGet 패키지 없이 전역 마우스 입력을 로컬 Logi 플러그인의 HTTP 햅틱 API로 연결합니다.
+.NET 8 WPF-UI 트레이 앱. 전역 마우스 입력과 Claude Code/Codex hook을 로컬 Logi 플러그인의 HTTP 햅틱 API로 연결합니다. 앱 패키지는 WPF-UI만 사용하며, hook 테스트 프로젝트에 xUnit을 사용합니다.
+
+에이전트 설정·문서 검증·설치 예시·테스트 순서는 [AGENT-HOOKS.md](AGENT-HOOKS.md)를 참고하세요. 아래 Step 5 설명의 v2 예시는 이전 형식이며 실행 시 백업 후 v3로 자동 변환됩니다.
 
 ```powershell
 dotnet build JwHapticMapper.sln

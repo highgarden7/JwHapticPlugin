@@ -43,6 +43,15 @@ internal static class Program
         Check(new WaveformItem("subtle_collision").Description == "가벼운 접촉, 휠 노치에 적합" && new WaveformItem("new_waveform").Description == "", "waveform descriptions and unknown fallback");
         shell.Settings.LongPress = "700"; Check(editor.Dirty, "settings share draft dirty state");
         editor.RevertCommand.Execute(null); Check(!editor.Dirty && shell.Settings.LongPress == "500", "Revert restores all pages");
+        var agent = shell.Rules.SelectedProfile!.Rules.Single(r => r.Type == TriggerType.AgentQuestion);
+        agent.Source = AgentSource.codex; agent.IgnoreWhenForeground = true;
+        Check(agent.ToRule().Trigger.Source == AgentSource.codex && agent.ToRule().Trigger.IgnoreWhenForeground && agent.IsAgent && agent.Summary.Contains("Codex"), "agent source and foreground filter roundtrip");
+        shell.Settings.CodexDetection = CodexQuestionDetection.tool;
+        var settingsCopy = AppConfig.Defaults(); shell.Settings.Apply(settingsCopy);
+        Check(settingsCopy.Agents.CodexQuestionDetection == CodexQuestionDetection.tool && settingsCopy.Agents.ActiveInputSeconds == 10, "agent settings roundtrip");
+        shell.Integrations.Refresh(CodexQuestionDetection.off);
+        Check(shell.Integrations.Sources[1].Detection.Contains("꺼짐") && InputLabels.Name(TriggerType.AgentDone) == "응답 종료", "Codex detection mode and response-end label");
+        editor.RevertCommand.Execute(null);
         shell.Waveforms.Search = "NEW_";
         Check(shell.Waveforms.Groups.Single().Name == "기타" && shell.Waveforms.Groups.Single().Items.Single().Id == "new_waveform", "waveform search and fallback grouping");
         shell.Waveforms.Search = "no-match"; Check(shell.Waveforms.Empty, "waveform empty state"); shell.Waveforms.Search = "";
@@ -58,7 +67,7 @@ internal static class Program
         shell.EventLog.Update(new[] { second, new EventResult("LeftUp", "subtle_collision", null, "disabled", "Default") }); Check(shell.EventLog.Rows.Length == 2, "result filter chips combine");
         // Load real XAML/resources without showing a native window or changing user config.
         var app = new App(); app.InitializeComponent();
-        foreach (Page page in new Page[] { new HomePage { DataContext = shell.Home }, new RulesPage { DataContext = shell.Rules }, new WaveformsPage { DataContext = shell.Waveforms }, new EventLogPage { DataContext = shell.EventLog }, new SettingsPage { DataContext = shell.Settings } })
+        foreach (Page page in new Page[] { new HomePage { DataContext = shell.Home }, new RulesPage { DataContext = shell.Rules }, new WaveformsPage { DataContext = shell.Waveforms }, new EventLogPage { DataContext = shell.EventLog }, new SettingsPage { DataContext = shell.Settings }, new IntegrationsPage { DataContext = shell.Integrations } })
         { page.Measure(new Size(1000, 800)); page.Arrange(new Rect(0, 0, 1000, 800)); Check(page.IsMeasureValid, page.GetType().Name + " XAML/layout"); }
         Check(((System.Windows.Media.Color)app.FindResource("AccentColor")).ToString() == "#FF5EB8FF", "central accent token");
         var foreground = ((System.Windows.Media.SolidColorBrush)app.FindResource("SecondaryBrush")).Color;

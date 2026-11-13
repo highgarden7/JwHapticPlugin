@@ -2,6 +2,7 @@ using System;
 using System.Threading.Tasks;
 using JwHapticMapper.Config;
 using JwHapticMapper.Haptics;
+using JwHapticMapper.Agents;
 namespace JwHapticMapper.UI.ViewModels;
 
 public sealed class ShellViewModel
@@ -14,10 +15,12 @@ public sealed class ShellViewModel
     public SettingsViewModel Settings => Editor.Settings;
     public WaveformsViewModel Waveforms { get; }
     public EventLogViewModel EventLog { get; } = new();
-    public ShellViewModel(HapticDispatcher dispatcher, Action<bool> toggle, Func<Task<bool>> reconnect, Action waveforms)
+    public IntegrationsViewModel Integrations { get; }
+    public ShellViewModel(HapticDispatcher dispatcher, Action<bool> toggle, Func<Task<bool>> reconnect, Action waveforms, AgentHttpServer? server = null, Func<HookChangePlan, bool>? confirm = null, Func<string, Task>? sendTest = null)
     {
         _dispatcher = dispatcher; _applied = dispatcher.ConfigSnapshot(); Editor = new(dispatcher, reconnect); Home = new(Editor, toggle, waveforms); Waveforms = new(Editor);
         Editor.Applied += () => _applied = dispatcher.ConfigSnapshot();
+        Integrations = new(server, confirm ?? (_ => false), sendTest ?? (_ => Task.CompletedTask));
     }
     public void Reload() { _applied = _dispatcher.ConfigSnapshot(); Editor.Reload(); }
     public void Refresh()
@@ -25,5 +28,6 @@ public sealed class ShellViewModel
         var status = _dispatcher.Snapshot(); Editor.RefreshWaveforms(_dispatcher.Waveforms);
         Rules.Foreground = status.Process;
         Home.Update(status, _dispatcher.Enabled, _applied); EventLog.Update(status.Recent);
+        Integrations.Refresh(_applied.Agents.CodexQuestionDetection);
     }
 }

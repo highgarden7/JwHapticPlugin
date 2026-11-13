@@ -8,20 +8,21 @@ using JwHapticMapper.UI.Pages;
 using JwHapticMapper.UI.ViewModels;
 using Wpf.Ui.Abstractions;
 using Wpf.Ui.Controls;
+using JwHapticMapper.Agents;
 namespace JwHapticMapper.UI;
 
 public partial class StatusWindow : FluentWindow
 {
     public ShellViewModel ViewModel { get; }
-    public StatusWindow(HapticDispatcher dispatcher, Action<bool> toggle, Func<Task<bool>> reconnect)
+    public StatusWindow(HapticDispatcher dispatcher, Action<bool> toggle, Func<Task<bool>> reconnect, AgentHttpServer? agentServer = null, Func<string, Task>? sendAgentTest = null)
     {
         InitializeComponent();
-        ViewModel = new(dispatcher, toggle, reconnect, () => Navigation.Navigate(typeof(WaveformsPage)));
+        ViewModel = new(dispatcher, toggle, reconnect, () => Navigation.Navigate(typeof(WaveformsPage)), agentServer, plan => new HookPreviewWindow(plan) { Owner = this }.ShowDialog() == true, sendAgentTest);
         DataContext = ViewModel;
         Navigation.SetPageProviderService(new PageProvider(new Dictionary<Type, object>
         {
             [typeof(HomePage)] = new HomePage { DataContext = ViewModel.Home }, [typeof(RulesPage)] = new RulesPage { DataContext = ViewModel.Rules },
-            [typeof(WaveformsPage)] = new WaveformsPage { DataContext = ViewModel.Waveforms }, [typeof(EventLogPage)] = new EventLogPage { DataContext = ViewModel.EventLog }, [typeof(SettingsPage)] = new SettingsPage { DataContext = ViewModel.Settings }
+            [typeof(WaveformsPage)] = new WaveformsPage { DataContext = ViewModel.Waveforms }, [typeof(EventLogPage)] = new EventLogPage { DataContext = ViewModel.EventLog }, [typeof(SettingsPage)] = new SettingsPage { DataContext = ViewModel.Settings }, [typeof(IntegrationsPage)] = new IntegrationsPage { DataContext = ViewModel.Integrations }
         }));
         Closing += (_, e) => { e.Cancel = true; Hide(); };
         Loaded += (_, _) => { Navigation.Navigate(typeof(HomePage)); Refresh(); };

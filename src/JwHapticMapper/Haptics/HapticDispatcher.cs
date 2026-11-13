@@ -10,9 +10,10 @@ using System.Threading.Channels;
 using System.Threading.Tasks;
 using JwHapticMapper.Config;
 using JwHapticMapper.Input;
+using JwHapticMapper.Agents;
 namespace JwHapticMapper.Haptics;
 
-public sealed record EventResult(string Event, string Waveform, double? LatencyMs, string Result, string Profile);
+public sealed record EventResult(string Event, string Waveform, double? LatencyMs, string Result, string Profile, string? Source = null, string? Project = null, string? Classification = null, string? HookEvent = null, string? ToolName = null);
 public sealed record StatusSnapshot(string Connection, EventResult[] Recent, double Average, double Maximum, int Samples, long Dropped, string Profile, string Process, bool Paused);
 public sealed class HapticDispatcher
 {
@@ -21,6 +22,8 @@ public sealed class HapticDispatcher
     private readonly ChannelReader<MouseEvent> _reader;
     private readonly Func<ForegroundContext> _foreground;
     private readonly GestureMachine _gestures;
+    private readonly Func<AgentForegroundState> _agentForeground;
+    private readonly Channel<AgentEvent> _agentEvents = Channel.CreateBounded<AgentEvent>(128);
     private readonly WheelMachine _wheel = new();
     private readonly object _gate = new();
     private readonly Queue<EventResult> _recent = new();
@@ -38,11 +41,15 @@ public sealed class HapticDispatcher
     private long _enabledSince = Stopwatch.GetTimestamp(), _dropped;
     public bool Enabled => Volatile.Read(ref _enabled) != 0;
     public string[] Waveforms { get { lock (_gate) return (string[])_waveforms.Clone(); } }
-    public HapticDispatcher(HttpClient http, AppConfig config, ChannelReader<MouseEvent> reader, Func<ForegroundContext>? foreground = null, GestureMachine? gestures = null)
+    public HapticDispatcher(HttpClient http, AppConfig config, ChannelReader<MouseEvent> reader, Func<ForegroundContext>? foreground = null, GestureMachine? gestures = null, Func<AgentForegroundState>? agentForeground = null)
     {
         _http = http; _config = AppConfig.Clone(config); _reader = reader; _enabled = config.Enabled ? 1 : 0;
         _foreground = foreground ?? (() => new("", false)); _gestures = gestures ?? new(500, 4, 4, 4, 4);
+        _agentForeground = agentForeground ?? AgentForeground.Current;
     }
+    public bool SubmitAgent(AgentEvent input) => _agentEvents.Writer.TryWrite(input);
+    public void AgentSuppressed(AgentEvent input) => Record(input.Kind.ToString(), "—", null, "dropped", "Default", input);
+    public void AgentIgnored(AgentEvent input) => Record(input.Kind.ToString(), "—", null, "disabled", "Default", input);
     public AppConfig ConfigSnapshot() => AppConfig.Clone(Volatile.Read(ref _config));
     public void Apply(AppConfig config) { config.Validate(); Volatile.Write(ref _config, AppConfig.Clone(config)); SetEnabled(config.Enabled); }
     public void SetEnabled(bool enabled) { Interlocked.Exchange(ref _enabledSince, Stopwatch.GetTimestamp()); Volatile.Write(ref _enabled, enabled ? 1 : 0); }
@@ -53,11 +60,11 @@ public sealed class HapticDispatcher
     {
         lock (_gate) return new(Volatile.Read(ref _connected) == 1 ? "connected" : "disconnected", _recent.Reverse().ToArray(), _latencies.Count == 0 ? 0 : _latencies.Average(), _latencies.Count == 0 ? 0 : _latencies.Max(), _latencies.Count, Interlocked.Read(ref _dropped), _profile, _process, _paused);
     }
-    private void Record(string trigger, string waveform, double? latency, string result, string profile)
+    private void Record(string trigger, string waveform, double? latency, string result, string profile, AgentEvent? agent = null)
     {
         lock (_gate)
         {
-            _recent.Enqueue(new(trigger, waveform, latency, result, profile)); while (_recent.Count > 200) _recent.Dequeue();
+            _recent.Enqueue(new(trigger, waveform, latency, result, profile, agent?.Source, agent?.Project, agent?.Kind.ToString(), agent?.HookEvent, agent?.ToolName)); while (_recent.Count > 200) _recent.Dequeue();
             if (latency.HasValue) { _latencies.Enqueue(latency.Value); while (_latencies.Count > 100) _latencies.Dequeue(); }
         }
     }
@@ -110,46 +117,69 @@ public sealed class HapticDispatcher
         return Enabled && Volatile.Read(ref _connected) == 1 && ReferenceEquals(config, Volatile.Read(ref _config)) && epoch == Interlocked.Read(ref _enabledSince) && current.Window == context.Window && current.ProcessName == context.ProcessName && !(config.FullscreenAutoDisable && current.Fullscreen);
     }
     private bool Available(HapticAction action) { lock (_gate) return action.Waveforms.All(n => _waveforms.Contains(n) && !_missing.Contains(n)); }
-    private void CancelJobs() { foreach (var j in _active.Values) j.Stop.Cancel(); }
+    private void CancelJobs(bool all = false) { foreach (var j in _active.Values.Where(j => all || !j.IsAgent)) j.Stop.Cancel(); }
     private sealed class Job
     {
         public CancellationTokenSource Stop = new();
         public Task Task = Task.CompletedTask;
+        public bool IsAgent;
     }
-    private void Start(string key, HapticAction action, string trigger, string profile, MouseEvent input, AppConfig config, ForegroundContext context, long epoch, int maxMs, CancellationToken token)
+    private void Start(string key, HapticAction action, string trigger, string profile, MouseEvent input, AppConfig config, ForegroundContext context, long epoch, int maxMs, CancellationToken token, AgentEvent? agent = null, Rule? agentRule = null)
     {
         if (_active.Remove(key, out var old)) { old.Stop.Cancel(); _retired.Add(old); }
-        var job = new Job { Stop = CancellationTokenSource.CreateLinkedTokenSource(token) };
+        var job = new Job { Stop = CancellationTokenSource.CreateLinkedTokenSource(token), IsAgent = agent != null };
         _active[key] = job;
-        job.Task = Execute(action, trigger, profile, input, config, context, epoch, maxMs, job.Stop.Token);
+        job.Task = Execute(action, trigger, profile, input, config, context, epoch, maxMs, job.Stop.Token, agent, agentRule);
     }
-    private async Task Execute(HapticAction action, string trigger, string profile, MouseEvent input, AppConfig config, ForegroundContext context, long epoch, int maxMs, CancellationToken token)
+    private async Task Execute(HapticAction action, string trigger, string profile, MouseEvent input, AppConfig config, ForegroundContext context, long epoch, int maxMs, CancellationToken token, AgentEvent? agent = null, Rule? agentRule = null)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(token);
         if (action.Sequence != null) limit.CancelAfter(maxMs);
         token = limit.Token;
         try
         {
-            if (input.AgeMs > 150) { CountDropped(); Record(trigger, action.Waveform ?? "sequence", null, "dropped", profile); return; }
+            if (agent == null && input.AgeMs > 150) { CountDropped(); Record(trigger, action.Waveform ?? "sequence", null, "dropped", profile); return; }
             var steps = action.Sequence ?? new List<SequenceStep> { new() { Waveform = action.Waveform } };
             foreach (var step in steps)
             {
                 token.ThrowIfCancellationRequested();
-                if (!CanRun(config, context, epoch)) return;
+                if (agent == null ? !CanRun(config, context, epoch) : !Enabled || Volatile.Read(ref _connected) != 1 || !ReferenceEquals(config, Volatile.Read(ref _config)) || epoch != Interlocked.Read(ref _enabledSince) || IgnoreAgent(config, agentRule!)) return;
                 if (step.DelayMs is int delay) { await Task.Delay(delay, token); continue; }
                 using var response = await _http.PostAsync("haptic/" + Uri.EscapeDataString(step.Waveform!), null, token);
                 if (response.StatusCode == HttpStatusCode.NotFound)
                 {
                     lock (_gate) _missing.Add(step.Waveform!);
                     AppLog.Write($"WARNING: waveform {step.Waveform} returned 404");
-                    Record(trigger, step.Waveform!, null, "error", profile); return;
+                    Record(trigger, step.Waveform!, null, "error", profile, agent); return;
                 }
                 response.EnsureSuccessStatusCode();
-                Record(trigger, step.Waveform!, input.AgeMs, "sent", profile);
+                Record(trigger, step.Waveform!, input.AgeMs, "sent", profile, agent);
             }
         }
-        catch (OperationCanceledException) when (token.IsCancellationRequested) { CountDropped(); Record(trigger, "sequence", null, "dropped", profile); }
-        catch (Exception ex) { Volatile.Write(ref _connected, 0); Record(trigger, action.Waveform ?? "sequence", null, "error", profile); AppLog.Write("Haptic request failed", ex); }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { CountDropped(); Record(trigger, "sequence", null, "dropped", profile, agent); }
+        catch (Exception ex) { Volatile.Write(ref _connected, 0); Record(trigger, action.Waveform ?? "sequence", null, "error", profile, agent); AppLog.Write("Haptic request failed", ex); }
+    }
+    public static Rule? ResolveAgent(AppConfig config, AgentEvent input)
+    {
+        if (!Enum.TryParse<TriggerType>(input.Kind.ToString(), out var trigger) || !Enum.TryParse<AgentSource>(input.Source, out var source) || source == AgentSource.any) return null;
+        return config.Default.Rules.FirstOrDefault(r => r.Trigger.Type == trigger && r.Trigger.Source == source) ?? config.Default.Rules.FirstOrDefault(r => r.Trigger.Type == trigger && r.Trigger.Source == AgentSource.any);
+    }
+    private bool IgnoreAgent(AppConfig config, Rule rule)
+    {
+        if (!rule.Trigger.IgnoreWhenForeground) return false;
+        try { var state = _agentForeground(); return state.IdleSeconds <= config.Agents.ActiveInputSeconds && config.Agents.ForegroundProcesses.Contains(state.ProcessName, StringComparer.OrdinalIgnoreCase); }
+        catch (Exception ex) { AppLog.Write("Agent foreground check failed", ex); return false; }
+    }
+    private void DispatchAgent(AgentEvent input, AppConfig config, ForegroundContext context, long epoch, CancellationToken token)
+    {
+        var rule = ResolveAgent(config, input); string waveform = rule?.Action.Waveform ?? "sequence";
+        if (!Enabled || rule?.Enabled != true || !Available(rule.Action) || IgnoreAgent(config, rule)) { Record(input.Kind.ToString(), waveform, null, "disabled", "Default", input); return; }
+        if (Volatile.Read(ref _connected) != 1) { Record(input.Kind.ToString(), waveform, null, "error", "Default", input); return; }
+        string key = "agent/" + rule.Trigger.Key;
+        if (_last.TryGetValue(key, out long last) && Stopwatch.GetElapsedTime(last).TotalMilliseconds < rule.MinIntervalMs) { Record(input.Kind.ToString(), waveform, null, "throttled", "Default", input); return; }
+        _last[key] = Stopwatch.GetTimestamp();
+        long timestamp = Stopwatch.GetTimestamp() - (long)(Math.Max(0, (DateTimeOffset.UtcNow - input.ReceivedAt).TotalSeconds) * Stopwatch.Frequency);
+        Start(key, rule.Action, input.Kind.ToString(), "Default", new(MouseEventKind.LeftDown, timestamp), config, context, epoch, config.Default.SequenceMaxMs, token, input, rule);
     }
     private void Dispatch(TriggerEvent ev, AppConfig config, Profile profile, ForegroundContext context, long epoch, CancellationToken token)
     {
@@ -182,10 +212,13 @@ public sealed class HapticDispatcher
                 if (!ReferenceEquals(config, previous) || context != oldContext || epoch != oldEpoch)
                 {
                     if (previous != null) contextSince = Stopwatch.GetTimestamp();
-                    CancelJobs(); _gestures.Reset(); _wheel.Reset(); _last.Clear();
+                    bool all = !ReferenceEquals(config, previous) || epoch != oldEpoch;
+                    CancelJobs(all); _gestures.Reset(); _wheel.Reset();
+                    if (all) _last.Clear(); else foreach (string key in _last.Keys.Where(k => !k.StartsWith("agent/", StringComparison.Ordinal)).ToArray()) _last.Remove(key);
                     previous = config; oldContext = context; oldEpoch = epoch;
                 }
                 lock (_gate) { _profile = profile.Name; _process = context.ProcessName; _paused = config.FullscreenAutoDisable && context.Fullscreen; }
+                for (int i = 0; i < 16 && _agentEvents.Reader.TryRead(out var agent); i++) DispatchAgent(agent, config, context, epoch, token);
                 while (_overflow.Reader.TryRead(out var lost)) { _gestures.Reset(); _wheel.Reset(); Record(lost.Kind.ToString(), "—", null, "dropped", profile.Name); }
                 for (int i = 0; i < 32 && _reader.TryRead(out var input); i++)
                 {
@@ -209,7 +242,7 @@ public sealed class HapticDispatcher
         finally
         {
             lifetime.Cancel();
-            CancelJobs();
+            CancelJobs(true);
             foreach (var j in _retired) j.Stop.Cancel();
             await Task.WhenAll(_active.Values.Concat(_retired).Select(j => j.Task));
             foreach (var j in _active.Values.Concat(_retired)) j.Stop.Dispose();

@@ -53,6 +53,11 @@ public sealed class EventRow
     public string Waveform => Source.Waveform;
     public string Latency => Source.LatencyMs is double ms ? $"{ms:F1} ms" : "—";
     public string Result => Source.Result;
+    public string AgentSourceLabel => Source.Source ?? "";
+    public string Project => Source.Project ?? "";
+    public string Classification => Source.Classification ?? "";
+    public string HookEvent => Source.HookEvent ?? "";
+    public string ToolName => Source.ToolName ?? "";
     public InputIcon Icon => InputLabels.Icon(Source.Event);
     public string ColorResource => Result switch { "sent" => "ConnectedBrush", "throttled" => "WarningBrush", "error" => "ErrorBrush", "dropped" => "WarningBrush", _ => "SecondaryBrush" };
 }
