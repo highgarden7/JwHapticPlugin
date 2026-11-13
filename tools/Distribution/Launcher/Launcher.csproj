@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+ <PropertyGroup><OutputType>WinExe</OutputType><TargetFramework>net8.0-windows</TargetFramework><UseWindowsForms>true</UseWindowsForms><ImplicitUsings>disable</ImplicitUsings><Nullable>enable</Nullable><AssemblyName>Start-JwHaptic</AssemblyName><ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode></PropertyGroup>
+ <ItemGroup><Compile Include="../../../src/JwHapticMapper/Config/*.cs" Link="Config/%(Filename)%(Extension)"/><Compile Include="../../../src/JwHapticMapper/Input/MouseEvent.cs" Link="MouseEvent.cs"/></ItemGroup>
+</Project>

@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+ <PropertyGroup>
+  <TargetFramework>net10.0</TargetFramework><AssemblyName>JwHapticPlugin</AssemblyName>
+  <EnableDefaultCompileItems>false</EnableDefaultCompileItems><Nullable>disable</Nullable><ImplicitUsings>enable</ImplicitUsings>
+  <NoWarn>$(NoWarn);SA0001</NoWarn>
+ </PropertyGroup>
+ <ItemGroup>
+  <Compile Include="../../../src/*.cs"/><Compile Include="../../../src/Actions/*.cs"/><Compile Include="../../../src/Helpers/*.cs"/><Compile Include="../../../src/Haptics/*.cs"/>
+  <PackageReference Include="LogiPluginApi" Version="6.4.2.3567" ExcludeAssets="runtime;native"/>
+ </ItemGroup>
+</Project>
