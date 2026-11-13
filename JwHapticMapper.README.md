@@ -1,10 +1,12 @@
-# JwHapticMapper — 에이전트 알림 덕킹 (v5)
+# JwHapticMapper — 마우스 활성화 리마인드 (v6)
 
 .NET 8 WPF-UI 트레이 앱. 전역 마우스 입력과 Claude Code/Codex hook을 로컬 Logi 플러그인의 HTTP 햅틱 API로 연결합니다. 앱 패키지는 WPF-UI만 사용하며, hook 테스트 프로젝트에 xUnit을 사용합니다.
 
+최신 마우스 활성화 리마인드·v6 기본값·취소 hook·검증 순서는 [MOUSE-REMINDER.md](MOUSE-REMINDER.md)를 참고하세요. v1–v5 설정은 원본 백업 후 v6로 변환됩니다.
+
 진단 이벤트 로그의 표시 버퍼·가상화·필터·데이터 한계와 검증 결과는 [DIAGNOSTICS.md](DIAGNOSTICS.md)에 정리했습니다.
 
-최신 덕킹·반복 알림·v5 기본값·테스트 순서는 [AGENT-DUCKING.md](AGENT-DUCKING.md), 에이전트별 매핑·원본 이벤트는 [PER-AGENT-MAPPINGS.md](PER-AGENT-MAPPINGS.md)를 참고하세요. 이전 hook 구현 기록은 [AGENT-HOOKS.md](AGENT-HOOKS.md)에 있습니다. v2/v3/v4 형식은 실행 시 원본 백업 후 v5로 변환됩니다.
+덕킹·반복 알림의 이전 구현 기록은 [AGENT-DUCKING.md](AGENT-DUCKING.md), 에이전트별 매핑은 [PER-AGENT-MAPPINGS.md](PER-AGENT-MAPPINGS.md), 초기 hook 구현은 [AGENT-HOOKS.md](AGENT-HOOKS.md)를 참고하세요. 현재 저장 형식은 v6입니다.
 
 ```powershell
 dotnet build JwHapticMapper.sln

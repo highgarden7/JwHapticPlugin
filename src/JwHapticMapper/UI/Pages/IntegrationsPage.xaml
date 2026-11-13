@@ -55,6 +55,7 @@
                   </StackPanel>
                 </ui:CardControl.Header>
                 <WrapPanel MaxWidth="268">
+                  <Button Command="{Binding ReminderTestCommand}" Margin="0,4,8,4"><TextBlock Text="리마인드 테스트"/></Button>
                   <Button Command="{Binding ClickTestCommand}" Margin="0,4,8,4"><TextBlock Text="클릭하면서 테스트"/></Button>
                   <Button Command="{Binding InstallCommand}" Margin="0,4,8,4">
                     <TextBlock Text="hook 설치"/>
@@ -111,7 +112,7 @@
                           <TextBlock Text="{Binding Time}" Style="{StaticResource Secondary}" VerticalAlignment="Center"/>
                           <TextBlock Grid.Column="1" Text="{Binding Event}" Style="{StaticResource Secondary}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Event}" VerticalAlignment="Center"/>
                           <TextBlock Grid.Column="2" Text="{Binding Pattern}" Style="{StaticResource ChipText}" Margin="8,0" VerticalAlignment="Center" ToolTip="{Binding Pattern}"/>
-                          <TextBlock Grid.Column="3" Text="{Binding Result}" Style="{StaticResource Secondary}" TextAlignment="Right" VerticalAlignment="Center"/>
+                          <TextBlock Grid.Column="3" Text="{Binding Result}" Style="{StaticResource Secondary}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Result}" TextAlignment="Right" VerticalAlignment="Center"/>
                         </Grid>
                       </Button>
                     </DataTemplate></ItemsControl.ItemTemplate>
@@ -158,6 +159,21 @@
       </ui:CardExpander>
       <StackPanel DataContext="{Binding Mappings}">
         <TextBlock Text="알림 옵션" Style="{StaticResource SectionTitle}"/>
+        <ui:CardExpander x:Name="ReminderOptionsExpander" DataContext="{Binding Options.Reminder}" Style="{StaticResource RuleExpander}" CornerRadius="12,12,0,0">
+          <ui:CardExpander.Header><Grid Margin="16,14"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><StackPanel Margin="0,0,16,0"><TextBlock Text="마우스를 다시 움직이면 알려주기" Style="{StaticResource RowTitle}"/><TextBlock Text="유휴 중 알림은 즉시 재생하고, 복귀할 때 한 번 더 알려줍니다." Style="{StaticResource Secondary}"/></StackPanel><ui:ToggleSwitch Grid.Column="1" IsChecked="{Binding Enabled}" MinHeight="36"/></Grid></ui:CardExpander.Header>
+          <StackPanel IsEnabled="{Binding Enabled}">
+            <TextBlock Text="처리 완료 취소를 받으려면 각 에이전트의 hook 설치를 다시 실행하세요." Style="{StaticResource Secondary}" Margin="0,0,0,16"/>
+            <ui:CardControl Style="{StaticResource GroupRow}"><ui:CardControl.Header><TextBlock Text="유휴 판정" Style="{StaticResource RowTitle}"/></ui:CardControl.Header><StackPanel><StackPanel Orientation="Horizontal"><TextBox Text="{Binding IdleSec, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource NumberInput}"/><TextBlock Text="초" Style="{StaticResource UnitLabel}"/></StackPanel><TextBlock Text="1–3600 초" Style="{StaticResource RangeText}"/></StackPanel></ui:CardControl>
+            <ui:CardControl Style="{StaticResource GroupRow}"><ui:CardControl.Header><TextBlock Text="반응 감지 시간" Style="{StaticResource RowTitle}"/></ui:CardControl.Header><StackPanel><StackPanel Orientation="Horizontal"><TextBox Text="{Binding ReactionWindowMs, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource NumberInput}"/><TextBlock Text="ms" Style="{StaticResource UnitLabel}"/></StackPanel><TextBlock Text="0–60000 ms" Style="{StaticResource RangeText}"/></StackPanel></ui:CardControl>
+            <ui:CardControl Style="{StaticResource GroupRow}"><ui:CardControl.Header><TextBlock Text="활성화 이동 거리" Style="{StaticResource RowTitle}"/></ui:CardControl.Header><StackPanel><StackPanel Orientation="Horizontal"><TextBox Text="{Binding ActivateMovePx, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource NumberInput}"/><TextBlock Text="px" Style="{StaticResource UnitLabel}"/></StackPanel><TextBlock Text="1–1000 px" Style="{StaticResource RangeText}"/></StackPanel></ui:CardControl>
+            <ui:CardControl Style="{StaticResource GroupRow}"><ui:CardControl.Header><TextBlock Text="활성화 후 지연" Style="{StaticResource RowTitle}"/></ui:CardControl.Header><StackPanel><StackPanel Orientation="Horizontal"><TextBox Text="{Binding ActivateDelayMs, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource NumberInput}"/><TextBlock Text="ms" Style="{StaticResource UnitLabel}"/></StackPanel><TextBlock Text="0–10000 ms" Style="{StaticResource RangeText}"/></StackPanel></ui:CardControl>
+            <ui:CardControl Style="{StaticResource GroupRow}"><ui:CardControl.Header><TextBlock Text="승인·질문 만료" Style="{StaticResource RowTitle}"/></ui:CardControl.Header><StackPanel><StackPanel Orientation="Horizontal"><TextBox Text="{Binding MaxPendingMin, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource NumberInput}"/><TextBlock Text="분" Style="{StaticResource UnitLabel}"/></StackPanel><TextBlock Text="1–1440 분" Style="{StaticResource RangeText}"/></StackPanel></ui:CardControl>
+            <ui:CardControl Style="{StaticResource GroupRow}"><ui:CardControl.Header><TextBlock Text="그 외 만료" Style="{StaticResource RowTitle}"/></ui:CardControl.Header><StackPanel><StackPanel Orientation="Horizontal"><TextBox Text="{Binding StopExpireMin, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource NumberInput}"/><TextBlock Text="분" Style="{StaticResource UnitLabel}"/></StackPanel><TextBlock Text="1–1440 분" Style="{StaticResource RangeText}"/></StackPanel></ui:CardControl>
+            <ui:CardControl Style="{StaticResource GroupRow}"><ui:CardControl.Header><StackPanel><TextBlock Text="개수 틱" Style="{StaticResource RowTitle}"/><TextBlock Text="가장 높은 알림 뒤에 나머지 개수만큼 · 최대 3틱" Style="{StaticResource Secondary}"/></StackPanel></ui:CardControl.Header><ui:ToggleSwitch IsChecked="{Binding CountTicks}" MinHeight="36"/></ui:CardControl>
+            <TextBlock Text="리마인드 대상 이벤트" Style="{StaticResource SectionTitle}" Margin="0,16,0,8"/>
+            <ItemsControl ItemsSource="{Binding Events}"><ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel><ItemsControl.ItemTemplate><DataTemplate><CheckBox IsChecked="{Binding Enabled}" MinHeight="36" Margin="0,0,16,8"><TextBlock Text="{Binding Name}"/></CheckBox></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+          </StackPanel>
+        </ui:CardExpander>
         <ui:CardExpander x:Name="DuckingOptionsExpander" Style="{StaticResource RuleExpander}" CornerRadius="12,12,0,0">
           <ui:CardExpander.Header>
             <Grid Margin="16,14"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>

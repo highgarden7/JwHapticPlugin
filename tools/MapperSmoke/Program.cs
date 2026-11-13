@@ -29,7 +29,7 @@ if (args.Contains("--write-examples"))
     sample.AgentMappings.Codex["stop"] = new() { Mode = AgentMappingMode.custom, Action = new() { Waveform = "completed" } };
     sample.AgentMappings.Claude["raw.PreCompact"] = new() { Mode = AgentMappingMode.custom, Action = new() { Waveform = "damp_state_change" } };
     sample.AgentMappings.Codex["raw.SubagentStop"] = new() { Mode = AgentMappingMode.off, Action = new() { Waveform = "completed" } };
-    sample.Validate(); File.WriteAllText("src/JwHapticMapper/config.v5.example.json", System.Text.Json.JsonSerializer.Serialize(sample, AppConfig.Options));
+    sample.Validate(); File.WriteAllText("src/JwHapticMapper/config.v6.example.json", System.Text.Json.JsonSerializer.Serialize(sample, AppConfig.Options));
     var legacy = AppConfig.Clone(defaults); legacy.Version = 3; legacy.Default.Rules.AddRange(AppConfig.AgentDefaults());
     legacy.Default.Rules.Single(r => r.Trigger.Type == TriggerType.AgentDone).Action.Waveform = "completed";
     legacy.Default.Rules.Single(r => r.Trigger.Type == TriggerType.AgentDone).MinIntervalMs = 71;
@@ -41,7 +41,10 @@ if (args.Contains("--write-examples"))
     Directory.CreateDirectory("examples");
     string oldText = oldJson.ToJsonString(AppConfig.Options);
     File.WriteAllText("examples/agent-migration.v3.json", oldText);
-    File.WriteAllText("examples/agent-migration.v5.json", System.Text.Json.JsonSerializer.Serialize(AppConfig.Parse(oldText, out _), AppConfig.Options));
+    File.WriteAllText("examples/agent-migration.v6.json", System.Text.Json.JsonSerializer.Serialize(AppConfig.Parse(oldText, out _), AppConfig.Options));
+    var hookExamples = new JwHapticMapper.Agents.HookInstaller(Path.Combine(Path.GetTempPath(), "MapperHookExamples-" + Guid.NewGuid()));
+    foreach (string source in new[] { "claude", "codex" }) File.WriteAllText("examples/reminder-hooks." + source + ".json", hookExamples.Plan(source, true).After);
+    File.WriteAllText("examples/reminder-forward.ps1", JwHapticMapper.Agents.HookInstaller.ForwardScript);
 }
 
 static void Check(bool value, string name) { if (!value) throw new Exception(name); Console.WriteLine("PASS " + name); }
@@ -65,7 +68,7 @@ string folder = Path.Combine(Path.GetTempPath(), "MapperSmoke-" + Guid.NewGuid()
 try
 {
     File.WriteAllText(Path.Combine(folder, "config.json"), v1); var migrated = AppConfig.Read(folder);
-    Check(File.ReadAllText(Path.Combine(folder, "config.v1.bak")) == v1 && migrated.Version == 5 && !migrated.Enabled && migrated.Default.Rules.Single(r => r.Trigger.Type == TriggerType.LeftDown).MinIntervalMs == 42, "v1 migration preserves original and values");
+    Check(File.ReadAllText(Path.Combine(folder, "config.v1.bak")) == v1 && migrated.Version == 6 && !migrated.Enabled && migrated.Default.Rules.Single(r => r.Trigger.Type == TriggerType.LeftDown).MinIntervalMs == 42, "v1 migration preserves original and values");
     AppConfig.Read(folder); Check(File.ReadAllText(Path.Combine(folder, "config.v1.bak")) == v1, "migration idempotent");
 }
 finally { Directory.Delete(folder, true); }

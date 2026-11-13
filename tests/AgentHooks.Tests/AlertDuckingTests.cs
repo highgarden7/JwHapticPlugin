@@ -1,4 +1,4 @@
-﻿using System.Collections.Concurrent;
+using System.Collections.Concurrent;
 using System.Net;
 using System.Text.Json;
 using System.Threading.Channels;
@@ -71,7 +71,7 @@ public class AlertDuckingTests
         var legacy = System.Text.Json.Nodes.JsonNode.Parse(JsonSerializer.Serialize(original, AppConfig.Options))!;
         legacy["agentMappings"]!["options"]!.AsObject().Remove("ducking"); legacy["agentMappings"]!["options"]!.AsObject().Remove("repeat");
         string json = legacy.ToJsonString(); File.WriteAllText(Path.Combine(temp.Path, "config.json"), json);
-        var migrated = AppConfig.Read(temp.Path); Assert.Equal(5, migrated.Version); Assert.Equal(json, File.ReadAllText(Path.Combine(temp.Path, "config.v4.bak")));
+        var migrated = AppConfig.Read(temp.Path); Assert.Equal(6, migrated.Version); Assert.Equal(json, File.ReadAllText(Path.Combine(temp.Path, "config.v4.bak")));
         Assert.Equal(JsonSerializer.Serialize(original.Profiles, AppConfig.Options), JsonSerializer.Serialize(migrated.Profiles, AppConfig.Options));
         Assert.Equal("knock", migrated.AgentMappings.Codex["stop"].Action!.Waveform); Assert.True(migrated.AgentMappings.Options.Ducking.Enabled);
         Assert.All(migrated.AgentMappings.Options.Repeat.Values, r => Assert.False(r.Enabled)); Assert.False(AppConfig.Parse(JsonSerializer.Serialize(migrated, AppConfig.Options), out var again) == null); Assert.False(again);

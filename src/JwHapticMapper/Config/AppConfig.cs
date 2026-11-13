@@ -60,7 +60,7 @@ public sealed class Profile
 }
 public sealed class AppConfig
 {
-    public int Version { get; set; } = 5;
+    public int Version { get; set; } = 6;
     public AgentSettings Agents { get; set; } = new();
     public AgentMappings AgentMappings { get; set; } = new();
     public bool Enabled { get; set; } = true;
@@ -94,7 +94,7 @@ public sealed class AppConfig
         using var document = JsonDocument.Parse(json);
         var root = document.RootElement;
         int originalVersion = root.TryGetProperty("version", out var version) ? version.GetInt32() : 1;
-        migrated = originalVersion is 1 or 2 or 3 or 4;
+        migrated = originalVersion is 1 or 2 or 3 or 4 or 5;
         AppConfig config;
         if (originalVersion == 1)
         {
@@ -111,7 +111,11 @@ public sealed class AppConfig
             if (originalVersion is 1 or 2)
                 foreach (var rule in AgentDefaults()) if (!config.Default.Rules.Any(r => r.Trigger.Type == rule.Trigger.Type)) config.Default.Rules.Add(rule);
             if (originalVersion <= 3) config.AgentMappings = AgentMappings.FromV3(config, root);
-            config.Version = 5;
+            foreach (var source in new[] { "claude", "codex" })
+                foreach (var key in new[] { "raw.PostToolUse", "raw.UserPromptSubmit" })
+                    if (config.AgentMappings.For(source).Remove(key)) AppLog.Write($"Migration: {source}/{key} reserved for cancellation; old mapping retained in backup");
+            foreach (var key in config.AgentMappings.Options.RuleOptions.Keys.Where(k => k.EndsWith(":raw.PostToolUse", StringComparison.Ordinal) || k.EndsWith(":raw.UserPromptSubmit", StringComparison.Ordinal)).ToArray()) config.AgentMappings.Options.RuleOptions.Remove(key);
+            config.Version = 6;
         }
         config.Validate(); return config;
     }
@@ -127,7 +131,7 @@ public sealed class AppConfig
             string backup = Path.Combine(folder, $"config.v{oldVersion}.bak");
             if (File.Exists(backup)) backup += "-" + DateTime.Now.ToString("yyyyMMdd-HHmmss-fff") + "-" + Guid.NewGuid().ToString("N")[..6];
             File.Copy(path, backup);
-            config.Save(folder); AppLog.Write($"Migrated v{oldVersion} config to v5; original retained as {backup}");
+            config.Save(folder); AppLog.Write($"Migrated v{oldVersion} config to v6; original retained as {backup}");
         }
         return config;
     }
@@ -146,7 +150,7 @@ public sealed class AppConfig
     }
     public void Validate(IReadOnlyCollection<string>? waveforms = null)
     {
-        if (Version != 5 || Profiles == null || Profiles.Count is < 1 or > 64 || Profiles.Any(p => p == null) || Profiles.Count(p => p.Match == null) != 1) throw new JsonException("Exactly one Default profile required (version 5)");
+        if (Version != 6 || Profiles == null || Profiles.Count is < 1 or > 64 || Profiles.Any(p => p == null) || Profiles.Count(p => p.Match == null) != 1) throw new JsonException("Exactly one Default profile required (version 6)");
         if (Agents == null || !Enum.IsDefined(Agents.CodexQuestionDetection) || Agents.QuestionEndings == null || Agents.QuestionEndings.Count > 100 || Agents.QuestionEndings.Any(s => string.IsNullOrWhiteSpace(s) || s.Length > 100) || AgentMappings == null) throw new JsonException("Invalid agent settings");
         AgentMappings.Validate();
         if (Default.Name != "Default" || Profiles.Any(p => string.IsNullOrWhiteSpace(p.Name)) || Profiles.GroupBy(p => p.Name, StringComparer.OrdinalIgnoreCase).Any(g => g.Count() > 1)) throw new JsonException("Profile names must be unique; unmatched profile must be named Default");

@@ -13,6 +13,9 @@ public sealed class HomeViewModel : ObservableObject
     public EditorWorkspace Editor { get; }
     public bool Enabled { get => _enabled; set { if (Set(ref _enabled, value) && !_sync) _toggle(value); } }
     public string Connection { get; private set; } = "연결 확인 중";
+    public bool HasPending { get; private set; }
+    public string PendingStatus { get; private set; } = "";
+    public RelayCommand ClearRemindersCommand { get; set; } = new(() => { });
     public string DuckingStatus { get; private set; } = "";
     public bool IsDucking { get; private set; }
     public string Profile { get; private set; } = "Default";
@@ -37,6 +40,7 @@ public sealed class HomeViewModel : ObservableObject
         _sync = true; Enabled = enabled; _sync = false;
         Connected = snapshot.Connection == "connected"; Connection = Connected ? "연결됨" : "끊김";
         if (snapshot.Paused) Connection += " · 전체화면 일시 정지";
+        HasPending = snapshot.PendingReminders > 0; PendingStatus = $"대기 중인 알림 {snapshot.PendingReminders}개 · 마우스를 움직이면 알려드려요"; Raise(nameof(HasPending)); Raise(nameof(PendingStatus));
         DuckingStatus = snapshot.Ducking ? "알림 재생 중 · 마우스 진동 일시 정지" : "";
         IsDucking = snapshot.Ducking; Raise(nameof(IsDucking)); Raise(nameof(DuckingStatus));
         Profile = snapshot.Profile; Process = string.IsNullOrEmpty(snapshot.Process) ? "외부 앱을 기다리는 중" : snapshot.Process;

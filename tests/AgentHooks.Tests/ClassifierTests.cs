@@ -21,7 +21,7 @@ public class ClassifierTests
     [InlineData("codex", "PermissionRequest", "", "Bash", "", AgentEventKind.AgentApproval)]
     [InlineData("codex", "Stop", "Finished", "", "", AgentEventKind.AgentDone)]
     [InlineData("codex", "PreToolUse", "", "functions__request_user_input_async", "", AgentEventKind.AgentQuestion)]
-    [InlineData("codex", "UserPromptSubmit", "Question?", "", "", AgentEventKind.Raw)]
+    [InlineData("codex", "UserPromptSubmit", "Question?", "", "", AgentEventKind.CancelSignal)]
     [InlineData("codex", "Notification", "", "", "permission_prompt", AgentEventKind.Unknown)]
     public void NormalizesDocumentedInputs(string source, string ev, string message, string tool, string notification, AgentEventKind expected)
     {

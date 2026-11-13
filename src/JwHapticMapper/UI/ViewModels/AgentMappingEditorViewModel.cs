@@ -181,9 +181,11 @@ public sealed class AgentNotificationOptionsViewModel : ObservableObject
     public string ActiveSeconds { get => _seconds; set { if (Set(ref _seconds, value)) _owner.Changed(); } }
     public string AttentionMs { get => _attention; set { if (Set(ref _attention, value)) _owner.Changed(); } }
     public string CodexQuestionMs { get => _question; set { if (Set(ref _question, value)) _owner.Changed(); } }
-    public AgentNotificationOptionsViewModel(AgentMappingEditorViewModel owner) => _owner = owner;
+    public ReminderOptionsViewModel Reminder { get; }
+    public AgentNotificationOptionsViewModel(AgentMappingEditorViewModel owner) { _owner = owner; Reminder = new(owner); }
     public void Load(AgentMappingOptions options)
     {
+        Reminder.Load(options.Reminder);
         _duck = options.Ducking.Enabled; _preGap = options.Ducking.PreGapMs.ToString(); _tail = options.Ducking.TailMs.ToString(); _assumed = options.Ducking.WaveformAssumedMs.ToString();
         foreach (string name in new[] { nameof(Ducking), nameof(PreGapMs), nameof(TailMs), nameof(WaveformAssumedMs) }) Raise(name);
         _suppress = options.SuppressWhenForeground.Enabled; _processes = string.Join(", ", options.SuppressWhenForeground.ProcessNames); _seconds = options.SuppressWhenForeground.ActiveInputSeconds.ToString();
@@ -192,6 +194,7 @@ public sealed class AgentNotificationOptionsViewModel : ObservableObject
     }
     public AgentMappingOptions ToOptions(Dictionary<string, AgentLegacyRuleOptions> legacy) => new()
     {
+        Reminder = Reminder.ToOptions(),
         Ducking = new() { Enabled = Ducking, PreGapMs = int.Parse(PreGapMs), TailMs = int.Parse(TailMs), WaveformAssumedMs = int.Parse(WaveformAssumedMs) },
         SuppressWhenForeground = new() { Enabled = Suppress, ProcessNames = Processes.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList(), ActiveInputSeconds = int.Parse(ActiveSeconds) },
         Dedupe = new() { Enabled = Dedupe, AttentionMs = int.Parse(AttentionMs), CodexQuestionMs = int.Parse(CodexQuestionMs) }, RuleOptions = legacy

@@ -53,8 +53,9 @@ public partial class App : Application
             var channel = Channel.CreateBounded<MouseEvent>(new BoundedChannelOptions(32)
             { SingleReader = true, SingleWriter = true, FullMode = BoundedChannelFullMode.DropOldest, AllowSynchronousContinuations = false }, _ => _dispatcher?.Dropped(_));
             _foreground = new ForegroundMonitor();
-            _dispatcher = new HapticDispatcher(_http, _config, channel.Reader, () => _foreground.Current, ForegroundMonitor.CreateGestures());
-            _hook = new MouseHook(channel.Writer);
+            var mouseActivity = new MouseActivityTracker();
+            _dispatcher = new HapticDispatcher(_http, _config, channel.Reader, () => _foreground.Current, ForegroundMonitor.CreateGestures(), mouseActivity: mouseActivity);
+            _hook = new MouseHook(channel.Writer, mouseActivity);
             await _hook.StartAsync();
             _worker = Task.Run(() => _dispatcher.RunAsync(_stop.Token));
             var diagnosticDisplay = new DiagnosticsBuffer();
@@ -87,7 +88,9 @@ public partial class App : Application
             {
                 _window.Refresh();
                 var state = !_dispatcher.Enabled ? "꺼짐" : _dispatcher.Snapshot().Connection == "connected" ? "연결됨" : "끊김";
-                if (_trayState != state) { _trayState = state; _tray.Icon = state == "꺼짐" ? _icons.Disabled : state == "연결됨" ? _icons.Connected : _icons.Disconnected; _tray.Text = "JwHapticMapper · " + state; }
+                bool pending = _dispatcher.Snapshot().PendingReminders > 0;
+                string trayState = state + (pending ? "/pending" : "");
+                if (_trayState != trayState) { _trayState = trayState; _tray.Icon = state == "꺼짐" ? _icons.Disabled : state == "연결됨" ? pending ? _icons.ConnectedPending : _icons.Connected : pending ? _icons.DisconnectedPending : _icons.Disconnected; _tray.Text = "JwHapticMapper · " + state + (pending ? " · 대기 알림" : ""); }
                 int errors = _hook.TakeCallbackErrors();
                 if (errors > 0) AppLog.Write($"Mouse callback exceptions: {errors}");
             };

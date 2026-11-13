@@ -52,6 +52,11 @@ internal static class Program
         Check(editor.AgentMappings.ToMappings().Options.Ducking.PreGapMs == 200, "ducking options round-trip");
         editor.RevertCommand.Execute(null);
         Check(!editor.Dirty && editor.AgentMappings.Options.PreGapMs == "150" && !editor.AgentMappings.CommonRows.Single(r => r.Key == "approval").Repeat.Enabled, "Revert restores ducking and repeat defaults");
+        var reminder = editor.AgentMappings.Options.Reminder;
+        Check(reminder.Enabled && reminder.IdleSec == "20" && reminder.ActivateMovePx == "15" && reminder.Events.Single(e => e.Key == "approval").Enabled && !reminder.Events.Single(e => e.Key == "stop").Enabled, "reminder defaults and event targets");
+        reminder.IdleSec = "35"; Check(editor.Dirty && editor.AgentMappings.ToMappings().Options.Reminder.IdleSec == 35, "reminder options share validated draft");
+        editor.RevertCommand.Execute(null); Check(!editor.Dirty && editor.AgentMappings.Options.Reminder.IdleSec == "20", "reminder Revert restores thresholds");
+        Check(!JwHapticMapper.Config.AgentEventCatalog.All.Any(e => e.Key is "raw.PostToolUse" or "raw.UserPromptSubmit"), "cancel signals stay outside mapping UI");
         Check(shell.EventLog.Filters.Any(f => f.Name == "problems"), "problem filter includes ducked results");
         var agent = shell.Editor.AgentMappings.Sources[0].Rows.Single(r => r.Key == "question");
         agent.Mode = AgentMappingMode.custom; agent.Pattern.Waveform = "damp_collision";

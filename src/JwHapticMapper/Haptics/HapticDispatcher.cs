@@ -13,8 +13,8 @@ using JwHapticMapper.Input;
 using JwHapticMapper.Agents;
 namespace JwHapticMapper.Haptics;
 
-public sealed record EventResult(string Event, string Waveform, double? LatencyMs, string Result, string Profile, string? Source = null, string? Project = null, string? Classification = null, string? HookEvent = null, string? ToolName = null, string? AppliedMapping = null, string? Repeat = null);
-public sealed record StatusSnapshot(string Connection, EventResult[] Recent, double Average, double Maximum, int Samples, long Dropped, string Profile, string Process, bool Paused, bool Ducking = false);
+public sealed record EventResult(string Event, string Waveform, double? LatencyMs, string Result, string Profile, string? Source = null, string? Project = null, string? Classification = null, string? HookEvent = null, string? ToolName = null, string? AppliedMapping = null, string? Repeat = null, string? DetailReason = null);
+public sealed record StatusSnapshot(string Connection, EventResult[] Recent, double Average, double Maximum, int Samples, long Dropped, string Profile, string Process, bool Paused, bool Ducking = false, int PendingReminders = 0);
 public sealed class HapticDispatcher
 {
     private readonly HttpClient _http;
@@ -24,9 +24,17 @@ public sealed class HapticDispatcher
     private readonly GestureMachine _gestures;
     private readonly Func<AgentForegroundState> _agentForeground;
     private readonly Channel<(AgentEvent Input, bool Play)> _agentEvents = Channel.CreateBounded<(AgentEvent, bool)>(128);
-    private sealed record AlertWork(AgentEvent Input, Rule Rule, AppConfig Config, ForegroundContext Context, long Epoch, long RepeatId = 0, string? Repeat = null)
+    private sealed record AlertWork(AgentEvent Input, Rule Rule, AppConfig Config, ForegroundContext Context, long Epoch, long RepeatId = 0, string? Repeat = null, long[]? ReminderIds = null)
     { public HapticPriority Priority => HapticPriority.High; }
     private readonly IAlertClock _alertClock;
+    private readonly MouseActivityTracker _mouseActivity;
+    private readonly PendingReminderQueue<AlertWork> _pending;
+    private readonly Channel<AgentEvent> _cancelSignals = Channel.CreateBounded<AgentEvent>(128);
+    private readonly Channel<(long[] Ids, bool Sent)> _reminderCompletions = Channel.CreateUnbounded<(long[], bool)>();
+    private int _pendingCount, _clearReminders;
+    public double MouseIdleSeconds => _mouseActivity.IdleSeconds;
+    public void ClearReminders() => Interlocked.Exchange(ref _clearReminders, 1);
+    public void CancelAgent(AgentEvent input) { if (!_cancelSignals.Writer.TryWrite(input)) ObserveAgent(input); }
     private readonly AlertQueue<AlertWork> _alerts;
     private readonly AlertRepeater<AlertWork> _repeats;
     private Task _alertPlayback = Task.CompletedTask;
@@ -53,12 +61,13 @@ public sealed class HapticDispatcher
     private long _enabledSince = Stopwatch.GetTimestamp(), _dropped;
     public bool Enabled => Volatile.Read(ref _enabled) != 0;
     public string[] Waveforms { get { lock (_gate) return (string[])_waveforms.Clone(); } }
-    public HapticDispatcher(HttpClient http, AppConfig config, ChannelReader<MouseEvent> reader, Func<ForegroundContext>? foreground = null, GestureMachine? gestures = null, Func<AgentForegroundState>? agentForeground = null, IAlertClock? alertClock = null)
+    public HapticDispatcher(HttpClient http, AppConfig config, ChannelReader<MouseEvent> reader, Func<ForegroundContext>? foreground = null, GestureMachine? gestures = null, Func<AgentForegroundState>? agentForeground = null, IAlertClock? alertClock = null, MouseActivityTracker? mouseActivity = null)
     {
         _http = http; _config = AppConfig.Clone(config); _reader = reader; _enabled = config.Enabled ? 1 : 0;
         _foreground = foreground ?? (() => new("", false)); _gestures = gestures ?? new(500, 4, 4, 4, 4);
         _agentForeground = agentForeground ?? AgentForeground.Current;
         _alertClock = alertClock ?? new AlertClock(); _alerts = new(_alertClock); _repeats = new(_alertClock);
+        _mouseActivity = mouseActivity ?? new(_alertClock); _pending = new(_alertClock);
     }
     public bool SubmitAgent(AgentEvent input) => _agentEvents.Writer.TryWrite((input, true));
     public void ObserveAgent(AgentEvent input) { if (!_agentEvents.Writer.TryWrite((input, false))) AppLog.Write("Agent repeat observation queue full"); }
@@ -72,15 +81,15 @@ public sealed class HapticDispatcher
     public void Dropped(MouseEvent input) { CountDropped(); _overflow.Writer.TryWrite(input); }
     public StatusSnapshot Snapshot()
     {
-        lock (_gate) return new(Volatile.Read(ref _connected) == 1 ? "connected" : "disconnected", _recent.Reverse().ToArray(), _latencies.Count == 0 ? 0 : _latencies.Average(), _latencies.Count == 0 ? 0 : _latencies.Max(), _latencies.Count, Interlocked.Read(ref _dropped), _profile, _process, _paused, IsDucking);
+        lock (_gate) return new(Volatile.Read(ref _connected) == 1 ? "connected" : "disconnected", _recent.Reverse().ToArray(), _latencies.Count == 0 ? 0 : _latencies.Average(), _latencies.Count == 0 ? 0 : _latencies.Max(), _latencies.Count, Interlocked.Read(ref _dropped), _profile, _process, _paused, IsDucking, Volatile.Read(ref _pendingCount));
     }
-    private void Record(string trigger, string waveform, double? latency, string result, string profile, AgentEvent? agent = null, string? repeat = null)
+    private void Record(string trigger, string waveform, double? latency, string result, string profile, AgentEvent? agent = null, string? repeat = null, string? reason = null)
     {
         string? mapping = agent == null ? null : agent.AppliedMapping ?? AgentMappingResolver.Resolve(Volatile.Read(ref _config).AgentMappings, agent).Origin;
         if (agent?.Kind == AgentEventKind.Raw) trigger = "raw." + agent.HookEvent;
         lock (_gate)
         {
-            _recent.Enqueue(new(trigger, waveform, latency, result, profile, agent?.Source, agent?.Project, agent?.Kind.ToString(), agent?.HookEvent, agent?.ToolName, mapping, repeat)); while (_recent.Count > 200) _recent.Dequeue();
+            _recent.Enqueue(new(trigger, waveform, latency, result, profile, agent?.Source, agent?.Project, agent?.Kind.ToString(), agent?.HookEvent, agent?.ToolName, mapping, repeat, reason)); while (_recent.Count > 200) _recent.Dequeue();
             if (latency.HasValue) { _latencies.Enqueue(latency.Value); while (_latencies.Count > 100) _latencies.Dequeue(); }
         }
     }
@@ -148,7 +157,7 @@ public sealed class HapticDispatcher
         _active[key] = job;
         job.Task = Execute(action, trigger, profile, input, config, context, epoch, maxMs, job.Stop.Token, agent, agentRule);
     }
-    private async Task Execute(HapticAction action, string trigger, string profile, MouseEvent input, AppConfig config, ForegroundContext context, long epoch, int maxMs, CancellationToken token, AgentEvent? agent = null, Rule? agentRule = null, string? repeat = null)
+    private async Task<bool> Execute(HapticAction action, string trigger, string profile, MouseEvent input, AppConfig config, ForegroundContext context, long epoch, int maxMs, CancellationToken token, AgentEvent? agent = null, Rule? agentRule = null, string? repeat = null)
     {
         long duckGeneration = Interlocked.Read(ref _duckGeneration);
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -156,27 +165,28 @@ public sealed class HapticDispatcher
         token = limit.Token;
         try
         {
-            if (agent == null && input.AgeMs > 150) { CountDropped(); Record(trigger, action.Waveform ?? "sequence", null, "dropped", profile); return; }
+            if (agent == null && input.AgeMs > 150) { CountDropped(); Record(trigger, action.Waveform ?? "sequence", null, "dropped", profile); return false; }
             var steps = action.Sequence ?? new List<SequenceStep> { new() { Waveform = action.Waveform } };
             foreach (var step in steps)
             {
                 token.ThrowIfCancellationRequested();
-                if (agent == null && (IsDucking || duckGeneration != Interlocked.Read(ref _duckGeneration))) { Record(trigger, step.Waveform ?? "sequence", null, "ducked", profile); return; }
-                if (agent == null ? !CanRun(config, context, epoch) : !Enabled || Volatile.Read(ref _connected) != 1 || !ReferenceEquals(config, Volatile.Read(ref _config)) || epoch != Interlocked.Read(ref _enabledSince) || IgnoreAgent(config, agentRule!)) return;
+                if (agent == null && (IsDucking || duckGeneration != Interlocked.Read(ref _duckGeneration))) { Record(trigger, step.Waveform ?? "sequence", null, "ducked", profile); return false; }
+                if (agent == null ? !CanRun(config, context, epoch) : !Enabled || Volatile.Read(ref _connected) != 1 || !ReferenceEquals(config, Volatile.Read(ref _config)) || epoch != Interlocked.Read(ref _enabledSince) || IgnoreAgent(config, agentRule!)) return false;
                 if (step.DelayMs is int delay) { await Task.Delay(delay, token); continue; }
                 using var response = await _http.PostAsync("haptic/" + Uri.EscapeDataString(step.Waveform!), null, token);
                 if (response.StatusCode == HttpStatusCode.NotFound)
                 {
                     lock (_gate) _missing.Add(step.Waveform!);
                     AppLog.Write($"WARNING: waveform {step.Waveform} returned 404");
-                    Record(trigger, step.Waveform!, null, "error", profile, agent, repeat); return;
+                    Record(trigger, step.Waveform!, null, "error", profile, agent, repeat); return false;
                 }
                 response.EnsureSuccessStatusCode();
                 Record(trigger, step.Waveform!, input.AgeMs, "sent", profile, agent, repeat);
             }
+            return true;
         }
-        catch (OperationCanceledException) when (token.IsCancellationRequested) { CountDropped(); Record(trigger, "sequence", null, "dropped", profile, agent, repeat); }
-        catch (Exception ex) { Volatile.Write(ref _connected, 0); Record(trigger, action.Waveform ?? "sequence", null, "error", profile, agent, repeat); AppLog.Write("Haptic request failed", ex); }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { CountDropped(); Record(trigger, "sequence", null, "dropped", profile, agent, repeat); return false; }
+        catch (Exception ex) { Volatile.Write(ref _connected, 0); Record(trigger, action.Waveform ?? "sequence", null, "error", profile, agent, repeat); AppLog.Write("Haptic request failed", ex); return false; }
     }
     private bool IgnoreAgent(AppConfig config, Rule rule)
     {
@@ -203,6 +213,7 @@ public sealed class HapticDispatcher
     {
         var options = work.Config.AgentMappings.Options.Ducking;
         var dropped = _alerts.Enqueue(work, options, AlertQueue<AlertWork>.Duration(work.Rule.Action, options.WaveformAssumedMs));
+        if (dropped?.ReminderIds != null) _pending.Retry(dropped.ReminderIds);
         if (dropped != null) { CountDropped(); Record(dropped.Input.Kind.ToString(), dropped.Rule.Action.Waveform ?? "sequence", null, "dropped", "Default", dropped.Input, dropped.Repeat); }
         SyncDucking();
     }
@@ -227,23 +238,72 @@ public sealed class HapticDispatcher
             activity = _repeatActivity with { IdleSeconds = _repeatActivity.IdleSeconds + Math.Max(0, _alertClock.NowMs - _activitySampleAt) / 1000 };
         }
         catch (Exception ex) { AppLog.Write("Repeat foreground check failed", ex); activity = new("", double.MaxValue); }
-        foreach (var repeat in _repeats.Tick(Enabled, activity, config.AgentMappings.Options.SuppressWhenForeground.ProcessNames))
+        foreach (var repeat in _repeats.Tick(Enabled, activity, config.AgentMappings.Options.SuppressWhenForeground.ProcessNames, config.AgentMappings.Options.Reminder.Enabled && (_mouseActivity.State(config.AgentMappings.Options.Reminder.IdleSec) == MouseActivityState.Idle || _pending.Count > 0)))
         {
             var work = repeat.Value;
             if (ReferenceEquals(work.Config, config) && Available(work.Rule.Action) && !IgnoreAgent(config, work.Rule) && Volatile.Read(ref _connected) == 1)
                 QueueAlert(work with { Input = work.Input with { ReceivedAt = DateTimeOffset.UtcNow }, RepeatId = repeat.Id, Repeat = $"repeat {repeat.Number}/{repeat.Maximum}" });
         }
-        _alerts.RemoveWaiting(w => !_repeats.IsValid(w.RepeatId));
+        _alerts.RemoveWaiting(w => { if (w.ReminderIds != null && _pending.Current(w.ReminderIds).Length == 0) { _pending.Retry(w.ReminderIds); return true; } return !_repeats.IsValid(w.RepeatId); });
         _alerts.Complete(_alertPlayback.IsCompleted);
         var next = _alerts.TryStart();
         if (next != null)
         {
+            if (next.ReminderIds != null)
+            {
+                var batch = _pending.Current(next.ReminderIds);
+                if (batch.Length == 0) { _alerts.AdjustDuration(0); _pending.Retry(next.ReminderIds); return; }
+                next = MakeReminder(batch, config, next.ReminderIds);
+                _alerts.AdjustDuration(AlertQueue<AlertWork>.Duration(next.Rule.Action, config.AgentMappings.Options.Ducking.WaveformAssumedMs));
+            }
+            else if (next.RepeatId == 0 && _mouseActivity.State(config.AgentMappings.Options.Reminder.IdleSec) == MouseActivityState.Idle)
+            {
+                _pending.Register(next.Input, next, config.AgentMappings.Options.Reminder);
+                PublishReminderChanges(config);
+            }
             _alertStop?.Dispose(); _alertStop = CancellationTokenSource.CreateLinkedTokenSource(token);
             long timestamp = Stopwatch.GetTimestamp() - (long)(Math.Max(0, (DateTimeOffset.UtcNow - next.Input.ReceivedAt).TotalSeconds) * Stopwatch.Frequency);
-            _alertPlayback = Execute(next.Rule.Action, next.Input.Kind.ToString(), "Default", new(MouseEventKind.LeftDown, timestamp), next.Config, next.Context, next.Epoch, next.Config.Default.SequenceMaxMs, _alertStop.Token, next.Input, next.Rule, next.Repeat);
+            _alertPlayback = PlayAlert(next, timestamp, _alertStop.Token);
         }
         _repeats.PruneCompleted(id => _alerts.Contains(w => w.RepeatId == id));
         SyncDucking();
+    }
+    private async Task PlayAlert(AlertWork work, long timestamp, CancellationToken token)
+    {
+        bool sent = await Execute(work.Rule.Action, work.Input.Kind.ToString(), "Default", new(MouseEventKind.LeftDown, timestamp), work.Config, work.Context, work.Epoch, work.Config.Default.SequenceMaxMs + (work.ReminderIds == null ? 0 : 360), token, work.Input, work.Rule, work.Repeat);
+        if (work.ReminderIds != null) _reminderCompletions.Writer.TryWrite((work.ReminderIds, sent));
+    }
+    private AlertWork MakeReminder(PendingReminder<AlertWork>[] batch, AppConfig config, long[] ids)
+    {
+        var main = batch[0].Value;
+        var action = ReminderPattern.Compose(main.Rule.Action, batch.Length, config.AgentMappings.Options.Reminder.CountTicks, Available(new() { Waveform = "subtle_collision" }));
+        var rule = new Rule { Action = action, MinIntervalMs = 0 };
+        return main with { Input = main.Input with { ReceivedAt = DateTimeOffset.UtcNow }, Rule = rule, RepeatId = 0, Repeat = "reminder", ReminderIds = ids };
+    }
+    private void PublishReminderChanges(AppConfig config)
+    {
+        foreach (var change in _pending.Changes())
+        {
+            var input = change.Entry.Input;
+            Record(input.Kind.ToString(), change.Entry.Value.Rule.Action.Waveform ?? "sequence", null, change.Result, "Default", input, reason: change.Reason);
+            if (change.Result is "acknowledged" or "reminded" or "cancelled") _repeats.Observe(input.Source, input.SessionId);
+        }
+        Volatile.Write(ref _pendingCount, _pending.Count);
+        _mouseActivity.Monitor(config.AgentMappings.Options.Reminder.Enabled && _pending.Count > 0, config.AgentMappings.Options.Reminder.ActivateMovePx);
+    }
+    private void TickReminders(AppConfig config)
+    {
+        if (Interlocked.Exchange(ref _clearReminders, 0) != 0) _pending.Clear("manual");
+        while (_reminderCompletions.Reader.TryRead(out var complete)) { if (complete.Sent) _pending.Complete(complete.Ids); else _pending.Retry(complete.Ids); }
+        _pending.Tick(_mouseActivity.Snapshot(), config.AgentMappings.Options.Reminder);
+        var batch = _pending.TakeDue();
+        if (batch.Length > 0)
+        {
+            foreach (var item in batch) _repeats.Observe(item.Input.Source, item.Input.SessionId);
+            if (Enabled && Volatile.Read(ref _connected) == 1 && Available(batch[0].Value.Rule.Action)) QueueAlert(MakeReminder(batch, config, batch.Select(e => e.Id).ToArray()));
+            else _pending.Retry(batch.Select(e => e.Id).ToArray());
+        }
+        PublishReminderChanges(config);
     }
     private void Dispatch(TriggerEvent ev, AppConfig config, Profile profile, ForegroundContext context, long epoch, CancellationToken token)
     {
@@ -279,17 +339,19 @@ public sealed class HapticDispatcher
                     if (previous != null) contextSince = Stopwatch.GetTimestamp();
                     bool all = !ReferenceEquals(config, previous) || epoch != oldEpoch;
                     CancelJobs(all); _gestures.Reset(); _wheel.Reset();
-                    if (all) { _last.Clear(); _alerts.Reset(); _repeats.Reset();
+                    if (all) { _last.Clear(); _alerts.Reset(); _repeats.Reset(); _pending.Clear(Enabled ? "settings" : "off"); PublishReminderChanges(config);
                         if (_alertStop != null) { _alertStop.Cancel(); _retired.Add(new Job { Stop = _alertStop, Task = _alertPlayback, Priority = HapticPriority.High }); _alertStop = null; }
                         _alertPlayback = Task.CompletedTask; SyncDucking(); } else foreach (string key in _last.Keys.Where(k => !k.StartsWith("agent/", StringComparison.Ordinal)).ToArray()) _last.Remove(key);
                     previous = config; oldContext = context; oldEpoch = epoch;
                 }
                 lock (_gate) { _profile = profile.Name; _process = context.ProcessName; _paused = config.FullscreenAutoDisable && context.Fullscreen; }
+                while (_cancelSignals.Reader.TryRead(out var signal)) { _pending.Observe(signal); _repeats.Observe(signal.Source, signal.SessionId); }
                 for (int i = 0; i < 128 && _agentEvents.Reader.TryRead(out var agent); i++)
                 {
-                    _repeats.Observe(agent.Input.Source, agent.Input.SessionId);
-                    if (agent.Play) DispatchAgent(agent.Input, config, context, epoch, token);
+                    _repeats.Observe(agent.Input.Source, agent.Input.SessionId); _pending.Observe(agent.Input);
+                    if (agent.Play && agent.Input.Kind != AgentEventKind.CancelSignal) DispatchAgent(agent.Input, config, context, epoch, token);
                 }
+                TickReminders(config);
                 TickAlerts(config, token);
                 while (_overflow.Reader.TryRead(out var lost)) { _gestures.Reset(); _wheel.Reset(); Record(lost.Kind.ToString(), "—", null, IsDucking ? "ducked" : "dropped", profile.Name); }
                 for (int i = 0; i < 32 && _reader.TryRead(out var input); i++)
@@ -315,7 +377,7 @@ public sealed class HapticDispatcher
         finally
         {
             lifetime.Cancel();
-            _alertStop?.Cancel(); _repeats.Reset(); _alerts.Reset(); Volatile.Write(ref _ducking, 0);
+            _alertStop?.Cancel(); _repeats.Reset(); _pending.Clear("off"); _mouseActivity.Monitor(false, 15); Volatile.Write(ref _pendingCount, 0); _alerts.Reset(); Volatile.Write(ref _ducking, 0);
             await _alertPlayback; _alertStop?.Dispose();
             CancelJobs(true);
             foreach (var j in _retired) j.Stop.Cancel();

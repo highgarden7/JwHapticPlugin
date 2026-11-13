@@ -12,12 +12,12 @@ public sealed class IntegrationsViewModel : ObservableObject
     public AgentMappingEditorViewModel Mappings => Editor.AgentMappings;
     public IntegrationSourceViewModel[] Sources { get; }
     public string ServerState => _server?.State ?? "수신 서버 없음";
-    public IntegrationsViewModel(EditorWorkspace editor, AgentHttpServer? server, Func<HookChangePlan, bool> confirm, Func<AgentTestRequest, Task> sendTest, Action<string>? openLog = null)
+    public IntegrationsViewModel(EditorWorkspace editor, AgentHttpServer? server, Func<HookChangePlan, bool> confirm, Func<AgentTestRequest, Task> sendTest, Action<string>? openLog = null, Func<double>? mouseIdleSeconds = null)
     {
         Editor = editor;
         _server = server; _observed = () => server?.CodexToolObserved == true;
         var installer = new HookInstaller();
-        Sources = new[] { new IntegrationSourceViewModel("claude", installer, editor, confirm, sendTest, openLog), new IntegrationSourceViewModel("codex", installer, editor, confirm, sendTest, openLog) };
+        Sources = new[] { new IntegrationSourceViewModel("claude", installer, editor, confirm, sendTest, openLog, mouseIdleSeconds), new IntegrationSourceViewModel("codex", installer, editor, confirm, sendTest, openLog, mouseIdleSeconds) };
     }
     public void Refresh(Config.CodexQuestionDetection mode = Config.CodexQuestionDetection.auto)
     {
@@ -42,6 +42,7 @@ public sealed class IntegrationSourceViewModel : ObservableObject
     public RelayCommand RemoveCommand { get; }
     public AsyncCommand TestCommand { get; }
     public AsyncCommand ClickTestCommand { get; }
+    public AsyncCommand ReminderTestCommand { get; }
     public RelayCommand RecentCommand { get; }
     public DiagnosticRow[] RecentRows { get; private set; } = Array.Empty<DiagnosticRow>();
     public bool NoRecent => RecentRows.Length == 0;
@@ -52,7 +53,7 @@ public sealed class IntegrationSourceViewModel : ObservableObject
         long id = sourceItems.LastOrDefault()?.Id ?? 0; if (id == _recentId) return; _recentId = id;
         RecentRows = DiagnosticRow.Group(sourceItems).Take(5).ToArray(); Raise(nameof(RecentRows)); Raise(nameof(NoRecent));
     }
-    public IntegrationSourceViewModel(string source, HookInstaller installer, EditorWorkspace editor, Func<HookChangePlan, bool> confirm, Func<AgentTestRequest, Task> sendTest, Action<string>? openLog = null)
+    public IntegrationSourceViewModel(string source, HookInstaller installer, EditorWorkspace editor, Func<HookChangePlan, bool> confirm, Func<AgentTestRequest, Task> sendTest, Action<string>? openLog = null, Func<double>? mouseIdleSeconds = null)
     {
         RecentCommand = new(() => openLog?.Invoke(source));
         Editor = editor; Mapping = editor.AgentMappings.Sources[Array.FindIndex(new[] { "claude", "codex" }, s => s == source)];
@@ -71,6 +72,21 @@ public sealed class IntegrationSourceViewModel : ObservableObject
             catch (Exception ex) { Fail(ex); }
         }
         InstallCommand = new(() => Change(true)); RemoveCommand = new(() => Change(false));
+        ReminderTestCommand = new(async _ =>
+        {
+            if (editor.Dirty) { Message = "먼저 리마인드 설정을 저장하세요."; Raise(nameof(Message)); return; }
+            var options = editor.AgentMappings.Options.Reminder.ToOptions();
+            if (!options.Enabled || !options.Events.TryGetValue("approval", out bool target) || !target) { Message = "리마인드와 승인 대기 대상을 켜고 저장하세요."; Raise(nameof(Message)); return; }
+            var deadline = DateTimeOffset.UtcNow.AddSeconds(options.IdleSec + 60);
+            while ((mouseIdleSeconds?.Invoke() ?? 0) < options.IdleSec)
+            {
+                if (DateTimeOffset.UtcNow >= deadline) { Message = "계속 입력되어 테스트를 취소했습니다. 다시 시도하세요."; Raise(nameof(Message)); return; }
+                Message = $"마우스에서 손을 떼세요 · 유휴 판정까지 약 {Math.Ceiling(options.IdleSec - (mouseIdleSeconds?.Invoke() ?? 0))}초"; Raise(nameof(Message));
+                await Task.Delay(250);
+            }
+            await sendTest(new(Source, "approval", Mapping.TestCwd));
+            Message = "유휴 승인 알림 전송 완료 · 반응 감지 시간이 지난 뒤 마우스를 움직이면 리마인드합니다."; Raise(nameof(Message));
+        }, Fail);
         ClickTestCommand = new(async _ =>
         {
             if (editor.Dirty) { Message = "먼저 매핑을 저장하세요."; Raise(nameof(Message)); return; }

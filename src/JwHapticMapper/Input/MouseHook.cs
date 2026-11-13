@@ -13,6 +13,7 @@ public sealed class MouseHook : IDisposable
 {
     private readonly ChannelWriter<MouseEvent> _writer;
     private readonly HookProc _callback;
+    private readonly MouseActivityTracker? _activity;
     private readonly Thread _thread;
     private readonly TaskCompletionSource _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private uint _threadId;
@@ -22,9 +23,9 @@ public sealed class MouseHook : IDisposable
     private MouseData _current;
     private ModifierKeys _modifiers;
     private int _callbackErrors;
-    public MouseHook(ChannelWriter<MouseEvent> writer)
+    public MouseHook(ChannelWriter<MouseEvent> writer, MouseActivityTracker? activity = null)
     {
-        _writer = writer;
+        _writer = writer; _activity = activity;
         _callback = Callback;
         _thread = new Thread(Run) { IsBackground = true, Name = "JwHaptic mouse hook" };
     }
@@ -34,6 +35,7 @@ public sealed class MouseHook : IDisposable
         try
         {
             _threadId = GetCurrentThreadId();
+            if (GetCursorPos(out var point)) _activity?.Observe(point.X, point.Y, true);
             PeekMessage(out _, 0, 0, 0, 0); // Create queue before publishing readiness.
             _hook = SetWindowsHookEx(14, _callback, GetModuleHandle(null), 0);
             if (_hook == 0) throw new Win32Exception(Marshal.GetLastWin32Error());
@@ -60,10 +62,13 @@ public sealed class MouseHook : IDisposable
         {
             if (code >= 0)
             {
-                if (message == 0x0200 && _buttons == 0) return CallNextHookEx(0, code, message, data);
                 var input = Marshal.PtrToStructure<MouseData>(data);
                 if ((input.Flags & 1) == 0)
                 {
+                    long timestamp = Stopwatch.GetTimestamp();
+                    if (message is >= 0x0200 and <= 0x020E) _activity?.Observe(input.Point.X, input.Point.Y, message == 0x0200, timestamp * 1000.0 / Stopwatch.Frequency);
+                    // Ordinary movement updates only activity; existing gesture queue is unchanged.
+                    if (message == 0x0200 && _buttons == 0) return CallNextHookEx(0, code, message, data);
                     _current = input;
                     _modifiers = (GetAsyncKeyState(0x11) < 0 ? ModifierKeys.Ctrl : 0) | (GetAsyncKeyState(0x10) < 0 ? ModifierKeys.Shift : 0) | (GetAsyncKeyState(0x12) < 0 ? ModifierKeys.Alt : 0);
                     switch (message)
@@ -74,7 +79,6 @@ public sealed class MouseHook : IDisposable
                         case 0x020B: _buttons |= (input.MouseDataValue >> 16) == 1 ? 8 : 16; break;
                         case 0x020C: _buttons &= ~((input.MouseDataValue >> 16) == 1 ? 8 : 16); break;
                     }
-                    long timestamp = Stopwatch.GetTimestamp();
                     if (message == 0x020A)
                     {
                         _wheel += unchecked((short)(input.MouseDataValue >> 16));
@@ -104,6 +108,7 @@ public sealed class MouseHook : IDisposable
         return CallNextHookEx(0, code, message, data);
     }
     private void Emit(MouseEventKind kind, long timestamp) => _writer.TryWrite(new(kind, timestamp, _current.Point.X, _current.Point.Y, _modifiers));
+    [DllImport("user32.dll")] private static extern bool GetCursorPos(out Point point);
     [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);
     public int TakeCallbackErrors() => Interlocked.Exchange(ref _callbackErrors, 0);
     public void Dispose()

@@ -22,6 +22,7 @@ public sealed class DiagnosticsBuffer
     public long Revision { get; private set; }
     public void Observe(AgentPayload payload, AgentEvent input)
     {
+        if (input.Kind == AgentEventKind.CancelSignal) return;
         lock (_gate)
         {
             _receipts.Enqueue(new(input, payload.Json)); _jsonChars += payload.Json.Length;
@@ -33,7 +34,7 @@ public sealed class DiagnosticsBuffer
         var now = observedAt ?? DateTimeOffset.Now;
         lock (_gate)
         {
-            foreach (var result in newestFirst.Reverse().Where(r => !_seen.Contains(r)))
+            foreach (var result in newestFirst.Reverse().Where(r => !_seen.Contains(r) && r.Classification != "CancelSignal"))
             {
                 // The legacy result model has no correlation id. Ambiguous receipts must never show another session's JSON.
                 var matches = result.Source == null ? Array.Empty<DiagnosticReceipt>() : _receipts.Where(r =>
@@ -79,7 +80,7 @@ public sealed class DiagnosticRow
     public string Project => string.IsNullOrEmpty(Data.Project) ? "—" : Data.Project;
     public string Mapping => Data.AppliedMapping ?? "—";
     public string Repeat => Data.Repeat ?? "";
-    public string Reason => Data.Result switch
+    public string Reason => Data.DetailReason ?? (Data.Result switch
     {
         "ducked" => "에이전트 알림의 앞 공백·재생·뒤 정지 중 Low 요청 억제",
         "throttled" => "최소 간격 또는 휠 속도 정책에 의해 억제 · 원본 결과에 세부 구분 없음",
@@ -87,7 +88,7 @@ public sealed class DiagnosticRow
         "disabled" => "비활성/일시 정지/매핑 없음/지원 불가 · 원본 결과에 세부 구분 없음",
         "error" => "전송·연결·파형 오류 · 파일 로그에서 상세 확인",
         _ => "전송됨"
-    };
+    });
     public string ClassificationReason
     {
         get

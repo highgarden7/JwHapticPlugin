@@ -3,6 +3,7 @@
   <ItemGroup>
     <Compile Include="../../src/JwHapticMapper/Agents/*.cs" Link="Agents/%(Filename)%(Extension)" />
     <Compile Include="../../src/JwHapticMapper/Input/MouseEvent.cs" Link="MouseEvent.cs" />
+    <Compile Include="../../src/JwHapticMapper/Input/MouseActivityTracker.cs" Link="MouseActivityTracker.cs" />
     <Compile Include="../../src/JwHapticMapper/Input/GestureMachine.cs" Link="GestureMachine.cs" />
     <Compile Include="../../src/JwHapticMapper/Input/ForegroundMonitor.cs" Link="ForegroundMonitor.cs" />
     <Compile Include="../../src/JwHapticMapper/Config/*.cs" Link="Config/%(Filename)%(Extension)" />

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
@@ -118,7 +118,7 @@ public sealed class EventLogViewModel : ObservableObject
         if (!Sources.Any(f => f.Name == row.SourceKey && f.Selected)) return false;
         bool problem = row.Result is "error" or "dropped" or "ducked" or "throttled";
         if (MouseProblemsOnly && row.SourceKey == "mouse" && !problem) return false;
-        string group = row.Result == "sent" ? "normal" : problem ? "problems" : "disabled";
+        string group = row.Result is "sent" or "pending" or "acknowledged" or "cancelled" or "expired" or "reminded" ? "normal" : problem ? "problems" : "disabled";
         if (!Filters.Any(f => f.Name == group && f.Selected)) return false;
         return Search.Length == 0 || (row.Event + " " + row.Data.Event + " " + row.Pattern + " " + row.Project).Contains(Search, StringComparison.OrdinalIgnoreCase);
     }

@@ -53,6 +53,7 @@ public sealed class AlertQueue<T> where T : class
             if (_waiting.Count > 0) Begin(_waiting.Dequeue()); else { _tailDucking = options.Enabled; _releaseAt = _clock.NowMs + options.TailMs; }
         }
     }
+    public void AdjustDuration(int duration) { if (_started) _endsAt = _clock.NowMs + duration; }
     public void Reset() { _waiting.Clear(); _current = null; _started = _tailDucking = false; }
     public static int Duration(HapticAction action, int assumedMs) => action.Sequence == null ? assumedMs : action.Sequence.Sum(s => s.DelayMs ?? assumedMs);
 }
@@ -81,7 +82,7 @@ public sealed class AlertRepeater<T> where T : class
     public bool HasEntries => _entries.Count != 0;
     public void Reset() => _entries.Clear();
     public void PruneCompleted(Func<long, bool> outstanding) => _entries.RemoveAll(e => e.Count >= e.Max && !outstanding(e.Id));
-    public AlertRepeat<T>[] Tick(bool enabled, AgentForegroundState state, IReadOnlyCollection<string> targets)
+    public AlertRepeat<T>[] Tick(bool enabled, AgentForegroundState state, IReadOnlyCollection<string> targets, bool defer = false)
     {
         if (!enabled) { Reset(); return Array.Empty<AlertRepeat<T>>(); }
         var ready = new List<AlertRepeat<T>>();
@@ -94,7 +95,7 @@ public sealed class AlertRepeater<T> where T : class
                 if (_clock.NowMs - state.IdleSeconds * 1000 > e.ForegroundSince) { _entries.Remove(e); continue; }
             }
             else e.ForegroundSince = double.NaN;
-            if (e.Count < e.Max && _clock.NowMs >= e.Next)
+            if (!defer && e.Count < e.Max && _clock.NowMs >= e.Next)
             {
                 e.Count++; e.Next = _clock.NowMs + e.Interval; ready.Add(new(e.Id, e.Value, e.Count, e.Max));
             }

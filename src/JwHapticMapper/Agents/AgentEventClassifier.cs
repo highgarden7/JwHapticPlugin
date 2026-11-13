@@ -5,7 +5,7 @@ using System.Text.Json;
 using JwHapticMapper.Config;
 namespace JwHapticMapper.Agents;
 
-public enum AgentEventKind { Unknown, AgentDone, AgentQuestion, AgentApproval, AgentIdle, AgentSubagentDone, Raw }
+public enum AgentEventKind { Unknown, AgentDone, AgentQuestion, AgentApproval, AgentIdle, AgentSubagentDone, Raw, CancelSignal }
 public sealed record AgentEvent(AgentEventKind Kind, string Source, string SessionId, string Cwd, string Project, string HookEvent, DateTimeOffset ReceivedAt, string ToolName = "", string? AppliedMapping = null);
 public static class AgentEventClassifier
 {
@@ -33,6 +33,7 @@ public static class AgentEventClassifier
             "Stop" => (codexMode == CodexQuestionDetection.heuristic || codexMode == CodexQuestionDetection.auto && !codexToolObserved) && IsQuestion(message, questionEndings) ? AgentEventKind.AgentQuestion : AgentEventKind.AgentDone,
             _ => AgentEventKind.Unknown
         };
+        if (source is "claude" or "codex" && hook is "PostToolUse" or "UserPromptSubmit") kind = AgentEventKind.CancelSignal;
         if (kind == AgentEventKind.Unknown && AgentEventCatalog.Raw.Any(e => e.HookName == hook && e.Sources.Contains(source))) kind = AgentEventKind.Raw;
         string project = cwd.Replace('\\', '/').TrimEnd('/').Split('/').LastOrDefault() ?? "";
         return new(kind, source, session, cwd, project, hook, receivedAt ?? DateTimeOffset.UtcNow, Text(root, "tool_name"));

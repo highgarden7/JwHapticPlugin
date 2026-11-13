@@ -59,7 +59,7 @@ public sealed class HookInstaller
         }
         if (install)
         {
-            var events = (source == "claude" ? new[] { "Stop", "Notification", "PreToolUse", "SubagentStop" } : new[] { "Stop", "PermissionRequest", "PreToolUse" }).Concat(Config.AgentEventCatalog.Raw.Where(e => e.Supports(source) && mappings?.For(source).TryGetValue(e.Key, out var entry) == true && entry.Mode != Config.AgentMappingMode.off && (entry.Mode == Config.AgentMappingMode.custom && entry.Action != null || entry.Conditions.Count > 0)).Select(e => e.HookName)).Distinct();
+            var events = (source == "claude" ? new[] { "Stop", "Notification", "PreToolUse", "SubagentStop", "PostToolUse", "UserPromptSubmit" } : new[] { "Stop", "PermissionRequest", "PreToolUse", "PostToolUse", "UserPromptSubmit" }).Concat(Config.AgentEventCatalog.Raw.Where(e => e.Supports(source) && mappings?.For(source).TryGetValue(e.Key, out var entry) == true && entry.Mode != Config.AgentMappingMode.off && (entry.Mode == Config.AgentMappingMode.custom && entry.Action != null || entry.Conditions.Count > 0)).Select(e => e.HookName)).Distinct();
             foreach (string ev in events)
             {
                 var handler = new JsonObject { ["type"] = "command", ["command"] = Command(source), ["timeout"] = 3 };

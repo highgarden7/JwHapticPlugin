@@ -1,0 +1,65 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cmd.exe /d /s /c \u0022powershell.exe -NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -EncodedCommand dAByAHkAIAB7ACAAJgAgACcAQwA6AFwAVQBzAGUAcgBzAFwAVQBTAEUAUgBcAEEAcABwAEQAYQB0AGEAXABSAG8AYQBtAGkAbgBnAFwASgB3AEgAYQBwAHQAaQBjAE0AYQBwAHAAZQByAFwASABvAG8AawBzAFwASgB3AEgAYQBwAHQAaQBjAE0AYQBwAHAAZQByAC0AZgBvAHIAdwBhAHIAZAAuAHAAcwAxACcAIAAtAFMAbwB1AHIAYwBlACAAJwBjAG8AZABlAHgAJwAgAH0AIABjAGEAdABjAGgAIAB7AH0AIAA7ACAAZQB4AGkAdAAgADAA \u003Enul 2\u003E\u00261 \u0026 rem JwHapticMapper:agent-hooks:v1\u0022",
+            "timeout": 3,
+            "commandWindows": "cmd.exe /d /s /c \u0022powershell.exe -NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -EncodedCommand dAByAHkAIAB7ACAAJgAgACcAQwA6AFwAVQBzAGUAcgBzAFwAVQBTAEUAUgBcAEEAcABwAEQAYQB0AGEAXABSAG8AYQBtAGkAbgBnAFwASgB3AEgAYQBwAHQAaQBjAE0AYQBwAHAAZQByAFwASABvAG8AawBzAFwASgB3AEgAYQBwAHQAaQBjAE0AYQBwAHAAZQByAC0AZgBvAHIAdwBhAHIAZAAuAHAAcwAxACcAIAAtAFMAbwB1AHIAYwBlACAAJwBjAG8AZABlAHgAJwAgAH0AIABjAGEAdABjAGgAIAB7AH0AIAA7ACAAZQB4AGkAdAAgADAA \u003Enul 2\u003E\u00261 \u0026 rem JwHapticMapper:agent-hooks:v1\u0022"
+          }
+        ]
+      }
+    ],
+    "PermissionRequest": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cmd.exe /d /s /c \u0022powershell.exe -NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -EncodedCommand dAByAHkAIAB7ACAAJgAgACcAQwA6AFwAVQBzAGUAcgBzAFwAVQBTAEUAUgBcAEEAcABwAEQAYQB0AGEAXABSAG8AYQBtAGkAbgBnAFwASgB3AEgAYQBwAHQAaQBjAE0AYQBwAHAAZQByAFwASABvAG8AawBzAFwASgB3AEgAYQBwAHQAaQBjAE0AYQBwAHAAZQByAC0AZgBvAHIAdwBhAHIAZAAuAHAAcwAxACcAIAAtAFMAbwB1AHIAYwBlACAAJwBjAG8AZABlAHgAJwAgAH0AIABjAGEAdABjAGgAIAB7AH0AIAA7ACAAZQB4AGkAdAAgADAA \u003Enul 2\u003E\u00261 \u0026 rem JwHapticMapper:agent-hooks:v1\u0022",
+            "timeout": 3,
+            "commandWindows": "cmd.exe /d /s /c \u0022powershell.exe -NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -EncodedCommand dAByAHkAIAB7ACAAJgAgACcAQwA6AFwAVQBzAGUAcgBzAFwAVQBTAEUAUgBcAEEAcABwAEQAYQB0AGEAXABSAG8AYQBtAGkAbgBnAFwASgB3AEgAYQBwAHQAaQBjAE0AYQBwAHAAZQByAFwASABvAG8AawBzAFwASgB3AEgAYQBwAHQAaQBjAE0AYQBwAHAAZQByAC0AZgBvAHIAdwBhAHIAZAAuAHAAcwAxACcAIAAtAFMAbwB1AHIAYwBlACAAJwBjAG8AZABlAHgAJwAgAH0AIABjAGEAdABjAGgAIAB7AH0AIAA7ACAAZQB4AGkAdAAgADAA \u003Enul 2\u003E\u00261 \u0026 rem JwHapticMapper:agent-hooks:v1\u0022"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cmd.exe /d /s /c \u0022powershell.exe -NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -EncodedCommand dAByAHkAIAB7ACAAJgAgACcAQwA6AFwAVQBzAGUAcgBzAFwAVQBTAEUAUgBcAEEAcABwAEQAYQB0AGEAXABSAG8AYQBtAGkAbgBnAFwASgB3AEgAYQBwAHQAaQBjAE0AYQBwAHAAZQByAFwASABvAG8AawBzAFwASgB3AEgAYQBwAHQAaQBjAE0AYQBwAHAAZQByAC0AZgBvAHIAdwBhAHIAZAAuAHAAcwAxACcAIAAtAFMAbwB1AHIAYwBlACAAJwBjAG8AZABlAHgAJwAgAH0AIABjAGEAdABjAGgAIAB7AH0AIAA7ACAAZQB4AGkAdAAgADAA \u003Enul 2\u003E\u00261 \u0026 rem JwHapticMapper:agent-hooks:v1\u0022",
+            "timeout": 3,
+            "commandWindows": "cmd.exe /d /s /c \u0022powershell.exe -NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -EncodedCommand dAByAHkAIAB7ACAAJgAgACcAQwA6AFwAVQBzAGUAcgBzAFwAVQBTAEUAUgBcAEEAcABwAEQAYQB0AGEAXABSAG8AYQBtAGkAbgBnAFwASgB3AEgAYQBwAHQAaQBjAE0AYQBwAHAAZQByAFwASABvAG8AawBzAFwASgB3AEgAYQBwAHQAaQBjAE0AYQBwAHAAZQByAC0AZgBvAHIAdwBhAHIAZAAuAHAAcwAxACcAIAAtAFMAbwB1AHIAYwBlACAAJwBjAG8AZABlAHgAJwAgAH0AIABjAGEAdABjAGgAIAB7AH0AIAA7ACAAZQB4AGkAdAAgADAA \u003Enul 2\u003E\u00261 \u0026 rem JwHapticMapper:agent-hooks:v1\u0022"
+          }
+        ],
+        "matcher": "(^|__)(request_user_input|request_user_input_async)$"
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cmd.exe /d /s /c \u0022powershell.exe -NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -EncodedCommand dAByAHkAIAB7ACAAJgAgACcAQwA6AFwAVQBzAGUAcgBzAFwAVQBTAEUAUgBcAEEAcABwAEQAYQB0AGEAXABSAG8AYQBtAGkAbgBnAFwASgB3AEgAYQBwAHQAaQBjAE0AYQBwAHAAZQByAFwASABvAG8AawBzAFwASgB3AEgAYQBwAHQAaQBjAE0AYQBwAHAAZQByAC0AZgBvAHIAdwBhAHIAZAAuAHAAcwAxACcAIAAtAFMAbwB1AHIAYwBlACAAJwBjAG8AZABlAHgAJwAgAH0AIABjAGEAdABjAGgAIAB7AH0AIAA7ACAAZQB4AGkAdAAgADAA \u003Enul 2\u003E\u00261 \u0026 rem JwHapticMapper:agent-hooks:v1\u0022",
+            "timeout": 3,
+            "commandWindows": "cmd.exe /d /s /c \u0022powershell.exe -NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -EncodedCommand dAByAHkAIAB7ACAAJgAgACcAQwA6AFwAVQBzAGUAcgBzAFwAVQBTAEUAUgBcAEEAcABwAEQAYQB0AGEAXABSAG8AYQBtAGkAbgBnAFwASgB3AEgAYQBwAHQAaQBjAE0AYQBwAHAAZQByAFwASABvAG8AawBzAFwASgB3AEgAYQBwAHQAaQBjAE0AYQBwAHAAZQByAC0AZgBvAHIAdwBhAHIAZAAuAHAAcwAxACcAIAAtAFMAbwB1AHIAYwBlACAAJwBjAG8AZABlAHgAJwAgAH0AIABjAGEAdABjAGgAIAB7AH0AIAA7ACAAZQB4AGkAdAAgADAA \u003Enul 2\u003E\u00261 \u0026 rem JwHapticMapper:agent-hooks:v1\u0022"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cmd.exe /d /s /c \u0022powershell.exe -NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -EncodedCommand dAByAHkAIAB7ACAAJgAgACcAQwA6AFwAVQBzAGUAcgBzAFwAVQBTAEUAUgBcAEEAcABwAEQAYQB0AGEAXABSAG8AYQBtAGkAbgBnAFwASgB3AEgAYQBwAHQAaQBjAE0AYQBwAHAAZQByAFwASABvAG8AawBzAFwASgB3AEgAYQBwAHQAaQBjAE0AYQBwAHAAZQByAC0AZgBvAHIAdwBhAHIAZAAuAHAAcwAxACcAIAAtAFMAbwB1AHIAYwBlACAAJwBjAG8AZABlAHgAJwAgAH0AIABjAGEAdABjAGgAIAB7AH0AIAA7ACAAZQB4AGkAdAAgADAA \u003Enul 2\u003E\u00261 \u0026 rem JwHapticMapper:agent-hooks:v1\u0022",
+            "timeout": 3,
+            "commandWindows": "cmd.exe /d /s /c \u0022powershell.exe -NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -EncodedCommand dAByAHkAIAB7ACAAJgAgACcAQwA6AFwAVQBzAGUAcgBzAFwAVQBTAEUAUgBcAEEAcABwAEQAYQB0AGEAXABSAG8AYQBtAGkAbgBnAFwASgB3AEgAYQBwAHQAaQBjAE0AYQBwAHAAZQByAFwASABvAG8AawBzAFwASgB3AEgAYQBwAHQAaQBjAE0AYQBwAHAAZQByAC0AZgBvAHIAdwBhAHIAZAAuAHAAcwAxACcAIAAtAFMAbwB1AHIAYwBlACAAJwBjAG8AZABlAHgAJwAgAH0AIABjAGEAdABjAGgAIAB7AH0AIAA7ACAAZQB4AGkAdAAgADAA \u003Enul 2\u003E\u00261 \u0026 rem JwHapticMapper:agent-hooks:v1\u0022"
+          }
+        ]
+      }
+    ]
+  }
+}

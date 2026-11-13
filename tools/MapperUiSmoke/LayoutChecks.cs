@@ -100,6 +100,11 @@ internal static class LayoutChecks
                     var duck = Descendants(content).OfType<Wpf.Ui.Controls.CardExpander>().Single(c => c.Name == "DuckingOptionsExpander");
                     duck.IsExpanded = true; Layout(); scroll.ScrollToVerticalOffset(duck.TranslatePoint(new Point(), content).Y); Layout();
                     Capture(page, Path.Combine(output, $"{width}-AgentDucking.png")); duck.IsExpanded = false;
+                    var reminder = Descendants(content).OfType<Wpf.Ui.Controls.CardExpander>().Single(c => c.Name == "ReminderOptionsExpander");
+                    reminder.IsExpanded = true; Layout(); scroll.ScrollToVerticalOffset(reminder.TranslatePoint(new Point(), content).Y); Layout();
+                    Check(Descendants(reminder).OfType<TextBox>().Count(c => Shown(c, reminder)) == 6, $"{width} reminder threshold controls visible");
+                    Check(Descendants(reminder).OfType<Wpf.Ui.Controls.ToggleSwitch>().All(c => c.IsChecked == true), $"{width} reminder and count-ticks toggles reflect defaults");
+                    Capture(page, Path.Combine(output, $"{width}-AgentReminder.png")); reminder.IsExpanded = false;
                     var row = view.Editor.AgentMappings.Sources[0].Rows.Single(r => r.Key == "question"); row.Mode = AgentMappingMode.custom; row.Expanded = true;
                     row.AddConditionCommand.Execute(null); row.Conditions.Last().CwdContains = "stayg"; Layout();
                     var control = Descendants(content).OfType<AgentMappingRow>().First(c => ReferenceEquals(c.DataContext, row));

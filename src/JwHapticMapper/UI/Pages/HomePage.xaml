@@ -44,6 +44,7 @@
             </Grid>
             <TextBlock Text="127.0.0.1:47800" Style="{StaticResource Secondary}"/>
             <TextBlock Text="{Binding DuckingStatus}" Style="{StaticResource Secondary}" Margin="0,8,0,0" Visibility="{Binding IsDucking, Converter={StaticResource BoolVisibility}}"/>
+            <StackPanel Visibility="{Binding HasPending, Converter={StaticResource BoolVisibility}}" Margin="0,8,0,0"><TextBlock Text="{Binding PendingStatus}" Style="{StaticResource Secondary}"/><Button Command="{Binding ClearRemindersCommand}" HorizontalAlignment="Left" Margin="0,8,0,0"><TextBlock Text="지금 비우기"/></Button></StackPanel>
             <TextBlock Text="{Binding Responses}" Style="{StaticResource Secondary}" Margin="0,8,0,0"/>
           </StackPanel>
         </Border>

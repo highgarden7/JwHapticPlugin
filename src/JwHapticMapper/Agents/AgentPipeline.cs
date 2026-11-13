@@ -38,6 +38,7 @@ public sealed class AgentPipeline
         var config = _dispatcher.ConfigSnapshot(); var settings = config.Agents;
         var input = AgentEventClassifier.Classify(payload.Source, payload.Json, settings.QuestionEndings, fallback, payload.ReceivedAt, settings.CodexQuestionDetection, CodexToolObserved);
         AppLog.Write($"Agent source={input.Source} event={input.Kind} hook={JsonSerializer.Serialize(input.HookEvent)} tool={JsonSerializer.Serialize(input.ToolName)} project={JsonSerializer.Serialize(input.Project)} cwd={JsonSerializer.Serialize(input.Cwd)}");
+        if (input.Kind == AgentEventKind.CancelSignal) { _dispatcher.CancelAgent(input); return input; }
         if (input.Kind != AgentEventKind.Unknown)
         {
             if (_duplicates.ShouldDrop(input, config.AgentMappings.Options.Dedupe)) { _dispatcher.ObserveAgent(input); _dispatcher.AgentSuppressed(input); AppLog.Write("AgentDone suppressed after attention event"); }

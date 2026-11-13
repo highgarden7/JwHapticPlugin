@@ -1,5 +1,5 @@
 {
-  "version": 5,
+  "version": 6,
   "agents": {
     "codexQuestionDetection": "auto",
     "questionEndings": [
@@ -60,6 +60,23 @@
         "preGapMs": 150,
         "tailMs": 600,
         "waveformAssumedMs": 250
+      },
+      "reminder": {
+        "enabled": true,
+        "idleSec": 20,
+        "activateMovePx": 15,
+        "activateDelayMs": 400,
+        "reactionWindowMs": 2000,
+        "countTicks": true,
+        "maxPendingMin": 30,
+        "stopExpireMin": 10,
+        "events": {
+          "approval": true,
+          "question": true,
+          "idle": true,
+          "stop": false,
+          "subagentStop": false
+        }
       },
       "repeat": {
         "approval": {
