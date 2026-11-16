@@ -15,6 +15,8 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 jwhaptic-core = { path = "../../crates/core" }
 jwhaptic-plugin = { path = "../../crates/plugin" }
+jwhaptic-platform = { path = "../../crates/platform" }
+jwhaptic-agent = { path = "../../crates/agent" }
 tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-single-instance = "2"
 directories = "6"
@@ -25,3 +27,7 @@ tokio.workspace = true
 tracing.workspace = true
 tracing-appender = "0.2"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+tokio-util = { version = "0.7", features = ["rt"] }
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+notify = "8"
+arboard = { version = "3", default-features = false }

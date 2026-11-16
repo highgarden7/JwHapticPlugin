@@ -143,6 +143,10 @@ pub struct PluginService {
 }
 
 impl PluginService {
+    /// The app may clone this pool for loopback hook test requests.
+    pub fn http_client(&self) -> Client {
+        self.client.http.clone()
+    }
     pub fn new(base: &str) -> Result<Arc<Self>, PluginError> {
         let client = PluginClient::new(base)?;
         let status = PluginStatus {

@@ -1,9 +1,13 @@
 mod config_store;
+mod runtime;
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex as StdMutex};
 
-use jwhaptic_core::config::Config;
+use jwhaptic_agent::hook_installer::{Installer, Plan};
+use jwhaptic_core::config::{Action, Config};
+use jwhaptic_platform::{self as platform, InputHook};
 use jwhaptic_plugin::{PluginService, PluginStatus};
+use runtime::{RuntimeService, RuntimeSnapshot};
 use serde::Serialize;
 use tauri::{
     Emitter, Manager, State,
@@ -22,6 +26,7 @@ struct Snapshot {
     enabled: bool,
     version: String,
     plugin: PluginStatus,
+    runtime: RuntimeSnapshot,
 }
 
 struct AppState {
@@ -30,6 +35,10 @@ struct AppState {
     plugin: Arc<PluginService>,
     toggle: CheckMenuItem<tauri::Wry>,
     shutdown: watch::Sender<bool>,
+    runtime: Arc<RuntimeService>,
+    input_hook: StdMutex<Option<Box<dyn InputHook>>>,
+    hook_plan: StdMutex<Option<Plan>>,
+    watcher: StdMutex<Option<notify::RecommendedWatcher>>,
 }
 
 impl AppState {
@@ -39,6 +48,7 @@ impl AppState {
             enabled,
             version: env!("CARGO_PKG_VERSION").into(),
             plugin: self.plugin.snapshot().await,
+            runtime: self.runtime.snapshot(),
         }
     }
 }
@@ -47,6 +57,16 @@ fn emit_snapshot(app: &tauri::AppHandle, snapshot: &Snapshot) {
     if let Err(error) = app.emit(STATE_EVENT, snapshot) {
         tracing::error!(%error, "UI state event failed");
     }
+}
+
+#[tauri::command]
+async fn copy_text(text: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        arboard::Clipboard::new().and_then(|mut clipboard| clipboard.set_text(text))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+    .map_err(|e| e.to_string())
 }
 
 async fn change_enabled(app: &tauri::AppHandle, enabled: Option<bool>) -> Result<Snapshot, String> {
@@ -61,6 +81,7 @@ async fn change_enabled(app: &tauri::AppHandle, enabled: Option<bool>) -> Result
         .map_err(|e| e.to_string())?
         .map_err(|e| e.to_string())?;
     *config = next;
+    state.runtime.configure(config.clone());
     if let Err(error) = state.toggle.set_checked(config.enabled) {
         tracing::error!(%error, "Tray toggle update failed");
     }
@@ -84,8 +105,7 @@ async fn set_enabled(app: tauri::AppHandle, enabled: bool) -> Result<Snapshot, S
 
 #[tauri::command]
 async fn play_waveform(state: State<'_, AppState>, name: String) -> Result<(), String> {
-    // Hold the settings gate through the short POST: once off returns, no prior
-    // preview is still being submitted. This does not block Tauri's UI thread.
+    // Queue previews through the same cancellable Low-priority dispatcher.
     let config = state.config.lock().await;
     if !config.enabled {
         return Err("햅틱이 꺼져 있습니다.".into());
@@ -93,7 +113,272 @@ async fn play_waveform(state: State<'_, AppState>, name: String) -> Result<(), S
     if !state.plugin.snapshot().await.connected {
         return Err("플러그인이 연결되지 않았습니다.".into());
     }
-    state.plugin.play(&name).await.map_err(|e| e.to_string())
+    state.runtime.preview(Action::wave(&name))
+}
+
+#[tauri::command]
+async fn get_config(state: State<'_, AppState>) -> Result<Config, String> {
+    Ok(state.config.lock().await.clone())
+}
+async fn apply_config(
+    app: &tauri::AppHandle,
+    config: Config,
+    save: bool,
+) -> Result<Config, String> {
+    config.validate().map_err(|e| e.to_string())?;
+    let state = app.state::<AppState>();
+    let mut current = state.config.lock().await;
+    if save {
+        let store = state.store.clone();
+        let persisted = config.clone();
+        tauri::async_runtime::spawn_blocking(move || store.save(&persisted))
+            .await
+            .map_err(|e| e.to_string())?
+            .map_err(|e| e.to_string())?;
+    }
+    if *current != config {
+        if current.plugin_base_url != config.plugin_base_url {
+            tracing::warn!("Plugin URL changed; restart required");
+        }
+        *current = config.clone();
+        state.runtime.configure(config.clone());
+        if let Err(error) = state.toggle.set_checked(config.enabled) {
+            tracing::error!(%error,"Tray config update failed");
+        }
+    }
+    drop(current);
+    emit_snapshot(app, &state.snapshot().await);
+    Ok(config)
+}
+#[tauri::command]
+async fn save_config(app: tauri::AppHandle, config: Config) -> Result<Config, String> {
+    apply_config(&app, config, true)
+        .await
+        .inspect_err(|e| tracing::error!(%e,"Save config failed"))
+}
+#[tauri::command]
+async fn import_legacy_config(app: tauri::AppHandle) -> Result<Config, String> {
+    let store = app.state::<AppState>().store.clone();
+    let config = tauri::async_runtime::spawn_blocking(move || store.import_legacy())
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())?;
+    apply_config(&app, config, false).await
+}
+#[tauri::command]
+async fn preview_action(state: State<'_, AppState>, action: Action) -> Result<(), String> {
+    state.runtime.preview(action)
+}
+#[tauri::command]
+async fn reconnect_plugin(state: State<'_, AppState>) -> Result<(), String> {
+    state.plugin.probe().await;
+    Ok(())
+}
+#[tauri::command]
+fn clear_pending(state: State<'_, AppState>) {
+    state.runtime.clear_pending();
+}
+#[tauri::command]
+fn get_event_detail(state: State<'_, AppState>, receipt_id: u64) -> Option<String> {
+    state.runtime.detail(receipt_id)
+}
+fn installer(state: &AppState) -> Result<Installer, String> {
+    let base = directories::BaseDirs::new().ok_or("사용자 폴더가 없습니다")?;
+    Ok(Installer::new(
+        base.home_dir().into(),
+        state.store.directory.join("Hooks"),
+    ))
+}
+#[tauri::command]
+async fn preview_hook_change(
+    state: State<'_, AppState>,
+    source: String,
+    install: bool,
+) -> Result<Plan, String> {
+    let installer = installer(&state)?;
+    let mappings = state.config.lock().await.agent_mappings.clone();
+    let plan =
+        tauri::async_runtime::spawn_blocking(move || installer.plan(&source, install, &mappings))
+            .await
+            .map_err(|e| e.to_string())?
+            .map_err(|e| e.to_string())?;
+    *state.hook_plan.lock().unwrap_or_else(|p| p.into_inner()) = Some(plan.clone());
+    Ok(plan)
+}
+#[tauri::command]
+async fn apply_hook_change(state: State<'_, AppState>) -> Result<(), String> {
+    let installer = installer(&state)?;
+    let plan = state
+        .hook_plan
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .take()
+        .ok_or("미리보기가 없습니다")?;
+    tauri::async_runtime::spawn_blocking(move || installer.apply(&plan))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())
+}
+#[tauri::command]
+fn integration_info(state: State<'_, AppState>) -> Result<serde_json::Value, String> {
+    let installer = installer(&state)?;
+    Ok(
+        serde_json::json!({"claude":{"installed":installer.installed("claude"),"path":installer.path("claude").map_err(|e|e.to_string())?},"codex":{"installed":installer.installed("codex"),"path":installer.path("codex").map_err(|e|e.to_string())?}}),
+    )
+}
+#[tauri::command]
+async fn send_agent_test(
+    state: State<'_, AppState>,
+    source: String,
+    event_key: String,
+    cwd: String,
+    delay_ms: Option<u64>,
+) -> Result<(), String> {
+    use jwhaptic_core::agents::*;
+    if !supported(&source, &event_key) {
+        return Err("이 source에서 지원하지 않는 이벤트입니다".into());
+    }
+    let (hook, tool, notification, message) = match event_key.as_str() {
+        "approval" => (
+            if source == "claude" {
+                "Notification"
+            } else {
+                "PermissionRequest"
+            },
+            "",
+            "permission_prompt",
+            "",
+        ),
+        "question" => (
+            "PreToolUse",
+            if source == "claude" {
+                "AskUserQuestion"
+            } else {
+                "functions__request_user_input_async"
+            },
+            "",
+            "",
+        ),
+        "stop" => ("Stop", "", "", "Test response ended."),
+        "idle" => ("Notification", "", "idle_prompt", ""),
+        "subagentStop" => ("SubagentStop", "", "", ""),
+        raw => (raw.trim_start_matches("raw."), "", "", ""),
+    };
+    let json = serde_json::json!({"hook_event_name":hook,"tool_name":tool,"notification_type":notification,"last_assistant_message":message,"session_id":format!("jwhaptic-test-{source}"),"cwd":cwd,"jwHapticMapperTest":true});
+    if let Some(delay) = delay_ms {
+        tokio::time::sleep(std::time::Duration::from_millis(delay.min(10000))).await;
+    }
+    let response = state
+        .plugin
+        .http_client()
+        .post(format!("http://127.0.0.1:47801/agent/{source}"))
+        .header("content-type", "application/json")
+        .body(json.to_string())
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+    if response.status().as_u16() != 202 {
+        return Err(format!("수신 서버 HTTP {}", response.status()));
+    }
+    Ok(())
+}
+#[tauri::command]
+async fn reminder_test(state: State<'_, AppState>, source: String) -> Result<(), String> {
+    let options = state
+        .config
+        .lock()
+        .await
+        .agent_mappings
+        .options
+        .reminder
+        .clone();
+    if !options.enabled || !options.events.get("approval").copied().unwrap_or(false) {
+        return Err("리마인드와 승인 대상을 켜고 저장하세요".into());
+    }
+    let deadline = platform::now_ms() + (options.idle_sec + 60) * 1000;
+    while !state
+        .runtime
+        .buffer
+        .activity()
+        .idle(platform::now_ms(), options.idle_sec)
+    {
+        if platform::now_ms() >= deadline {
+            return Err("유휴 대기 시간이 지났습니다".into());
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+    }
+    send_agent_test(
+        state,
+        source,
+        "approval".into(),
+        "C:/JwHaptic-reminder-test".into(),
+        None,
+    )
+    .await
+}
+#[tauri::command]
+fn open_log_folder(state: State<'_, AppState>) -> Result<(), String> {
+    let directory = state.store.directory.join("logs");
+    std::fs::create_dir_all(&directory).map_err(|e| e.to_string())?;
+    std::process::Command::new(if cfg!(target_os = "macos") {
+        "open"
+    } else if cfg!(windows) {
+        "explorer.exe"
+    } else {
+        "xdg-open"
+    })
+    .arg(directory)
+    .spawn()
+    .map_err(|e| e.to_string())?;
+    Ok(())
+}
+fn setup_watcher(
+    app: &tauri::AppHandle,
+) -> Result<notify::RecommendedWatcher, Box<dyn std::error::Error>> {
+    use notify::Watcher;
+    let (tx, mut rx) = tokio::sync::mpsc::channel(1);
+    let mut watcher = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
+        if let Ok(event) = event
+            && matches!(
+                event.kind,
+                notify::EventKind::Create(_) | notify::EventKind::Modify(_)
+            )
+            && event
+                .paths
+                .iter()
+                .any(|p| p.file_name().is_some_and(|n| n == "config.json"))
+        {
+            let _ = tx.try_send(());
+        }
+    })?;
+    watcher.watch(
+        &app.state::<AppState>().store.directory,
+        notify::RecursiveMode::NonRecursive,
+    )?;
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        while rx.recv().await.is_some() {
+            loop {
+                tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+                if rx.try_recv().is_err() {
+                    break;
+                }
+            }
+            let store = app.state::<AppState>().store.clone();
+            match tauri::async_runtime::spawn_blocking(move || store.load()).await {
+                Ok(Ok(config)) => {
+                    if let Err(error) = apply_config(&app, config, false).await {
+                        tracing::error!(%error,"External config apply failed");
+                    }
+                }
+                Ok(Err(error)) => {
+                    tracing::error!(%error,"External config invalid; keeping current")
+                }
+                Err(error) => tracing::error!(%error,"Config reload task failed"),
+            }
+        }
+    });
+    Ok(watcher)
 }
 
 fn open_window(app: &tauri::AppHandle) {
@@ -138,9 +423,13 @@ pub fn run() {
 fn run_app() -> StoreResult<()> {
     let store = ConfigStore::discover()?;
     let _log_guard = init_logging(&store)?;
-    let config = store
-        .load()
-        .inspect_err(|error| tracing::error!(%error, "Config load failed; original retained"))?;
+    let config = match store.load() {
+        Ok(config) => config,
+        Err(error) => {
+            tracing::error!(%error,"Invalid config; using defaults in memory, original retained");
+            Config::default()
+        }
+    };
     let plugin = PluginService::new(&config.plugin_base_url)
         .inspect_err(|error| tracing::error!(%error, "Plugin client initialization failed"))?;
     let (shutdown, receiver) = watch::channel(false);
@@ -150,8 +439,9 @@ fn run_app() -> StoreResult<()> {
         }))
         .invoke_handler(tauri::generate_handler![
             get_snapshot,
+            copy_text,
             set_enabled,
-            play_waveform
+            play_waveform,get_config,save_config,import_legacy_config,preview_action,reconnect_plugin,clear_pending,get_event_detail,preview_hook_change,apply_hook_change,integration_info,send_agent_test,reminder_test,open_log_folder
         ])
         .setup(move |app| {
             let open = MenuItem::with_id(app, "open", "열기", true, None::<&str>)?;
@@ -165,12 +455,19 @@ fn run_app() -> StoreResult<()> {
             )?;
             let quit = MenuItem::with_id(app, "quit", "종료", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&open, &toggle, &quit])?;
+            let buffer=platform::InputBuffer::new();
+            let runtime=RuntimeService::start(config.clone(),plugin.clone(),buffer.clone(),receiver.clone(),store.directory.clone());
+            let hook=match platform::start_hook(buffer){Ok(hook)=>{runtime.input_state("전역 마우스 입력 수신 중".into());Some(hook)},Err(error)=>{tracing::error!(%error,"Input hook unavailable");runtime.input_state(error);None}};
             app.manage(AppState {
                 config: Mutex::new(config),
                 store,
                 plugin: plugin.clone(),
                 toggle,
                 shutdown,
+                runtime,
+                input_hook:StdMutex::new(hook),
+                hook_plan:StdMutex::new(None),
+                watcher:StdMutex::new(None),
             });
             TrayIconBuilder::with_id("main-tray")
                 .icon(tauri::image::Image::new_owned(
@@ -205,22 +502,32 @@ fn run_app() -> StoreResult<()> {
                 })
                 .build(app)?;
             let handle = app.handle().clone();
-            let mut updates = plugin.subscribe();
             let mut event_shutdown = receiver.clone();
             tauri::async_runtime::spawn(async move {
+                let mut timer=tokio::time::interval(std::time::Duration::from_millis(100));
+                timer.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+                let mut previous=String::new();let mut tray_state=None;
                 loop {
                     tokio::select! {
-                        changed = updates.changed() => {
-                            if changed.is_err() { break; }
+                        _ = timer.tick() => {
                             let snapshot = handle.state::<AppState>().snapshot().await;
-                            emit_snapshot(&handle, &snapshot);
+                            let json=serde_json::to_string(&snapshot).unwrap_or_default();if json!=previous{emit_snapshot(&handle,&snapshot);previous=json;}
+                            let status=(snapshot.enabled,snapshot.plugin.connected,snapshot.runtime.pending_count>0);
+                            if tray_state!=Some(status){tray_state=Some(status);if let Some(tray)=handle.tray_by_id("main-tray"){
+                                let mut pixels=include_bytes!("../icons/tray.rgba").to_vec();let color=if !status.0{[168,168,179]}else if status.1{[108,203,95]}else{[255,138,128]};
+                                if !cfg!(target_os="macos"){for p in pixels.as_chunks_mut::<4>().0{if p[3]>0{p[..3].copy_from_slice(&color);}}}
+                                if status.2{for y in 23..31{for x in 23..31{if (x-27i32).pow(2)+(y-27i32).pow(2)<=16{let offset=((y*32+x)*4) as usize;pixels[offset..offset+4].copy_from_slice(&[242,184,75,255]);}}}}
+                                if let Err(error)=tray.set_icon(Some(tauri::image::Image::new_owned(pixels,32,32))){tracing::warn!(%error,"Tray icon update failed");}
+                                if let Err(error)=tray.set_tooltip(Some(format!("JwHaptic · 대기 알림 {}개",snapshot.runtime.pending_count))){tracing::warn!(%error,"Tray tooltip update failed");}
+                            }}
                         }
                         _ = event_shutdown.changed() => break,
                     }
                 }
             });
+            match setup_watcher(app.handle()){Ok(watcher)=>*app.state::<AppState>().watcher.lock().unwrap_or_else(|p|p.into_inner())=Some(watcher),Err(error)=>tracing::error!(%error,"Config watcher failed")};
             tauri::async_runtime::spawn(plugin.monitor(receiver));
-            tracing::info!("JwHaptic Step 1 started");
+            tracing::info!("JwHaptic mapper started");
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -236,6 +543,15 @@ fn run_app() -> StoreResult<()> {
     app.run(|handle, event| match event {
         tauri::RunEvent::Exit => {
             handle.state::<AppState>().shutdown.send_replace(true);
+            if let Some(mut hook) = handle
+                .state::<AppState>()
+                .input_hook
+                .lock()
+                .unwrap_or_else(|p| p.into_inner())
+                .take()
+            {
+                hook.stop();
+            }
         }
         #[cfg(target_os = "macos")]
         tauri::RunEvent::Reopen { .. } => open_window(handle),

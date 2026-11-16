@@ -1,4 +1,4 @@
-name: JwHaptic Step 1
+name: JwHaptic Rust
 on:
   push:
     paths: ['jwhaptic/**', '.github/workflows/jwhaptic.yml']

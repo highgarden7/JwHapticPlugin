@@ -1,0 +1,16 @@
+import type { Change, Config, Run, RuntimeSnapshot } from '../model';
+import { NumberField, Setting, Switch, WaveSelect } from '../components/Editors';
+import * as api from '../api';
+export default function SettingsPage({ config, change, names, runtime, run, openDiagnostics, dirty }: { config: Config; change: Change; names: string[]; runtime: RuntimeSnapshot; run: Run; openDiagnostics: () => void; dirty: boolean }) {
+  const i = config.profiles.findIndex(p => p.match === null); const p = config.profiles[i]; const set = (fn: (profile: typeof p) => void) => change(c => fn(c.profiles[i]));
+  return <><section className="settings-section"><h2 className="group-title">마우스 입력</h2><div className="row-group">
+    <Setting title="휠 속도 판정 창" description="최근 구간의 양방향 틱 수를 합산합니다."><NumberField value={p.wheel.windowMs} change={value => set(p => { p.wheel.windowMs = value; })} min={20} max={5000} /></Setting>
+    <Setting title="느린 휠 기준" description="기준보다 많은 틱이 들어오면 멈출 때까지 진동을 억제합니다."><NumberField value={p.wheel.slowTicks} change={value => set(p => { p.wheel.slowTicks = value; })} min={1} max={1000} unit="틱" /></Setting>
+    <Setting title="스크롤 멈춤 시간"><NumberField value={p.wheel.stopMs} change={value => set(p => { p.wheel.stopMs = value; })} min={20} max={5000} /></Setting>
+    <Setting title="빠른 스크롤이 끝나면 한 번 재생"><div className="inline-control"><Switch label="휠 끝 진동" value={!!p.wheel.endWaveform} onChange={enabled => set(p => { p.wheel.endWaveform = enabled ? names[0] ?? 'damp_state_change' : null; })} /><WaveSelect value={p.wheel.endWaveform ?? ''} names={names} disabled={!p.wheel.endWaveform} onChange={value => set(p => { p.wheel.endWaveform = value; })} /></div></Setting>
+    <Setting title="길게 누르기 시간" description="왼쪽 버튼을 이동 없이 누르고 있을 때 한 번 발생합니다."><NumberField value={p.longPressMs} change={value => set(p => { p.longPressMs = value; })} min={50} max={10000} /></Setting>
+    <Setting title="시퀀스 실행 상한"><NumberField value={p.sequenceMaxMs} change={value => set(p => { p.sequenceMaxMs = value; })} min={1} max={10000} /></Setting>
+    <Setting title="전체화면에서 마우스 햅틱 일시 정지" description="에이전트 알림은 계속 수신합니다."><Switch label="전체화면 자동 정지" value={config.fullscreenAutoDisable} onChange={enabled => change(c => { c.fullscreenAutoDisable = enabled; })} /></Setting>
+    <Setting title="입력 수신 상태" description={runtime.inputState}><span className="secondary">{runtime.foreground.processName || '외부 앱 대기'}</span></Setting>
+  </div></section><section className="settings-section"><h2 className="group-title">플러그인 · 설정</h2><div className="row-group"><Setting title="플러그인 주소" description={config.pluginBaseUrl}><button onClick={() => run(api.reconnect, '연결 확인을 요청했습니다.')}>재연결</button></Setting><Setting title="기존 C# 설정 복사" description="현재 Rust 설정은 백업하고 원본 C# 파일은 변경하지 않습니다."><button disabled={dirty} onClick={() => run(api.importLegacy, '설정을 복사했습니다.')}>기존 설정 복사</button></Setting></div></section><section className="settings-section"><h2 className="group-title">진단</h2><div className="row-group"><Setting title="이벤트 로그 열기" description="에이전트 수신, 진동 결과와 억제 사유를 확인합니다."><button onClick={openDiagnostics}>열기</button></Setting><Setting title="로그 폴더"><button onClick={() => run(api.openLogs)}>폴더 열기</button></Setting></div></section></>;
+}

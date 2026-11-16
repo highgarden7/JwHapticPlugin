@@ -1,5 +1,11 @@
-export type IconName = 'home' | 'rules' | 'wave' | 'agent' | 'settings' | 'plug' | 'play' | 'search' | 'arrow' | 'close';
+export type IconName = 'home' | 'rules' | 'wave' | 'agent' | 'settings' | 'plug' | 'play' | 'search' | 'arrow' | 'close' | 'mouse' | 'up' | 'down' | 'double' | 'timer' | 'drag' | 'check';
 const paths: Record<IconName, string> = {
+  mouse: 'M6 9a6 6 0 0 1 12 0v6a6 6 0 0 1-12 0Zm6-6v7M6 10h12',
+  up: 'm6 11 6-6 6 6M12 5v15', down: 'm6 13 6 6 6-6M12 19V4',
+  double: 'm4 5 6 3-6 3M12 5l6 3-6 3M6 16h12M6 20h12',
+  timer: 'M9 2h6M12 6v6l4 2M20 13a8 8 0 1 1-16 0 8 8 0 0 1 16 0',
+  drag: 'm4 3 5 17 3-7 7-3ZM15 18h6m-3-3 3 3-3 3',
+  check: 'm7 12 3 3 7-7M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0',
   home: 'm3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z',
   rules: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
   wave: 'M2 12h3l3-7 4 14 4-14 3 7h3',
