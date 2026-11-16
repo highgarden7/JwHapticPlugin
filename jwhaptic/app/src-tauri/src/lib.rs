@@ -1,6 +1,9 @@
 mod config_store;
 mod runtime;
 
+#[cfg(test)]
+mod ui_spec;
+
 use std::sync::{Arc, Mutex as StdMutex};
 
 use jwhaptic_agent::hook_installer::{Installer, Plan};

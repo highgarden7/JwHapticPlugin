@@ -4,6 +4,45 @@ use tokio::{
     net::TcpListener,
 };
 
+#[tokio::test]
+async fn s18_offline_probe_failure_then_recovery() {
+    let (base, requests) = server(vec![
+        (503, "{}"),
+        (200, r#"{"ok":true}"#),
+        (200, r#"["subtle_collision"]"#),
+        (204, ""),
+    ])
+    .await;
+    let service = PluginService::new(&base).unwrap();
+    service.probe().await;
+    assert!(!service.snapshot().await.connected);
+    service.probe().await;
+    assert!(service.snapshot().await.connected);
+    service.play("subtle_collision").await.unwrap();
+    assert_eq!(requests.await.unwrap().len(), 4);
+}
+
+#[tokio::test]
+async fn s23_404_blocks_repeated_post_until_successful_probe() {
+    let (base, requests) = server(vec![
+        (200, r#"{"ok":true}"#),
+        (200, r#"["subtle_collision"]"#),
+        (404, "{}"),
+        (200, r#"{"ok":true}"#),
+        (200, r#"["subtle_collision"]"#),
+        (204, ""),
+    ])
+    .await;
+    let service = PluginService::new(&base).unwrap();
+    service.probe().await;
+    assert!(service.play("subtle_collision").await.is_err());
+    assert!(service.play("subtle_collision").await.is_err());
+    service.probe().await;
+    service.play("subtle_collision").await.unwrap();
+    let requests = requests.await.unwrap();
+    assert_eq!(requests.iter().filter(|r| r.starts_with("POST")).count(), 2);
+}
+
 async fn server(
     replies: Vec<(u16, &'static str)>,
 ) -> (String, tokio::task::JoinHandle<Vec<String>>) {

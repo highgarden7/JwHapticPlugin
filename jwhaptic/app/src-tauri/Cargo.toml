@@ -31,3 +31,6 @@ tokio-util = { version = "0.7", features = ["rt"] }
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 notify = "8"
 arboard = { version = "3", default-features = false }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }

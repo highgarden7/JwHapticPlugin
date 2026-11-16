@@ -1,13 +1,57 @@
 //! IO orchestration. Native callbacks only write InputBuffer; this loop owns
 //! gesture/notification state and never awaits waveform sequences inline.
-use jwhaptic_agent::hook_server::{self, Payload};
+#[cfg(not(test))]
+use jwhaptic_agent::hook_server;
+use jwhaptic_agent::hook_server::Payload;
 use jwhaptic_core::{
     agents::*,
     config::{Action, Config, Step},
     rules::{Gestures, Triggered, Wheel},
     scheduling::*,
 };
-use jwhaptic_platform::{self as platform, Foreground, InputBuffer};
+#[cfg(not(test))]
+use jwhaptic_platform as platform;
+use jwhaptic_platform::{Foreground, InputBuffer};
+#[cfg(test)]
+mod platform {
+    pub use jwhaptic_platform::*;
+    // Keep the production epoch contract while allowing Tokio's test clock to advance.
+    pub fn now_ms() -> u64 {
+        static EPOCH: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+        tokio::time::Instant::now()
+            .into_std()
+            .saturating_duration_since(
+                *EPOCH.get_or_init(|| {
+                    std::time::Instant::now() - std::time::Duration::from_secs(86400)
+                }),
+            )
+            .as_millis() as u64
+    }
+}
+#[cfg(test)]
+mod tauri {
+    pub mod async_runtime {
+        // Pipeline tasks share the caller's injected Tokio clock in unit tests.
+        pub use tokio::{spawn, task::spawn_blocking};
+    }
+}
+#[cfg(test)]
+mod hook_server {
+    use super::*;
+    pub async fn serve(
+        _: u16,
+        clock: fn() -> u64,
+        tx: mpsc::Sender<Payload>,
+        shutdown: watch::Receiver<bool>,
+        status: watch::Sender<String>,
+    ) {
+        // Unit tests use isolated loopback ports, including through RuntimeService::start.
+        let reservation = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = reservation.local_addr().unwrap().port();
+        drop(reservation);
+        jwhaptic_agent::hook_server::serve(port, clock, tx, shutdown, status).await;
+    }
+}
 use jwhaptic_plugin::{PluginService, PluginStatus};
 use serde::{Deserialize, Serialize};
 use std::{
@@ -1308,6 +1352,7 @@ mod tests {
     }
     struct Harness {
         service: Arc<RuntimeService>,
+        plugin: Arc<PluginService>,
         shutdown: watch::Sender<bool>,
         task: JoinHandle<()>,
         server: JoinHandle<()>,
@@ -1315,6 +1360,12 @@ mod tests {
     }
     impl Harness {
         async fn new(config: Config) -> Self {
+            Self::with_observer(config, Arc::new(Observer)).await
+        }
+        async fn with_observer(
+            config: Config,
+            observer: Arc<dyn platform::ForegroundObserver>,
+        ) -> Self {
             let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
             let base = format!("http://{}/", listener.local_addr().unwrap());
             let posts = Arc::new(Mutex::new(Vec::new()));
@@ -1388,26 +1439,25 @@ mod tests {
             let engine = Engine::new(
                 service.clone(),
                 config_rx,
-                plugin,
+                plugin.clone(),
                 rx,
                 controls,
                 stopped,
                 InputContext {
-                    observer: Arc::new(Observer),
+                    observer,
                     thresholds: GestureThresholds::default(),
                 },
             );
             let task = tokio::spawn(engine.run());
             let harness = Self {
                 service,
+                plugin,
                 shutdown,
                 task,
                 server,
                 posts,
             };
-            harness
-                .wait(|| harness.service.snapshot().active_profile == "Default")
-                .await;
+            ready(|| !harness.service.snapshot().active_profile.is_empty()).await;
             harness
         }
         async fn wait(&self, mut condition: impl FnMut() -> bool) {
@@ -1596,4 +1646,5 @@ mod tests {
         assert_eq!(lock(&h.posts).len(), 2);
         h.stop().await;
     }
+    include!("runtime_parity.rs");
 }

@@ -109,6 +109,7 @@ impl ConfigStore {
 #[cfg(test)]
 mod tests {
     use super::*;
+    include!("config_store_parity.rs");
 
     #[test]
     fn legacy_copy_preserves_original_and_backs_up_both_configs() {
