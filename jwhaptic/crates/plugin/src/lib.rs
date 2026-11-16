@@ -107,7 +107,14 @@ impl PluginClient {
             .expect("HTTP base supports paths")
             .pop_if_empty()
             .push(name);
-        let response = self.http.post(url).send().await?;
+        // HTTP.sys rejects an unframed empty POST with 411. The contract has no
+        // body, but still needs an explicit zero length on Windows.
+        let response = self
+            .http
+            .post(url)
+            .header(reqwest::header::CONTENT_LENGTH, "0")
+            .send()
+            .await?;
         if response.status() == StatusCode::NOT_FOUND {
             return Err(PluginError::UnknownWaveform(name.into()));
         }

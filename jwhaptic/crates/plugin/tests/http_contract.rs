@@ -20,14 +20,18 @@ async fn server(
                 assert!(n > 0);
                 input.extend_from_slice(&buffer[..n]);
             }
-            requests.push(
-                String::from_utf8(input)
-                    .unwrap()
-                    .lines()
-                    .next()
-                    .unwrap()
-                    .into(),
-            );
+            let input = String::from_utf8(input).unwrap();
+            if input.starts_with("POST ") {
+                assert!(
+                    input.lines().any(|line| {
+                        line.split_once(':').is_some_and(|(name, value)| {
+                            name.eq_ignore_ascii_case("content-length") && value.trim() == "0"
+                        })
+                    }),
+                    "empty POST must explicitly frame its body for HTTP.sys"
+                );
+            }
+            requests.push(input.lines().next().unwrap().into());
             let response = format!(
                 "HTTP/1.1 {status} Test\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
                 body.len()

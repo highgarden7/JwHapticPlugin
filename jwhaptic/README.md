@@ -103,7 +103,7 @@ npm run tauri build     # 현재 OS용 release + bundle
 
 ## 플러그인 계약과 UI
 
-reqwest Client 1개를 앱 전체에서 재사용하고 요청 timeout은500ms입니다. 시작 즉시 GET health(ok=true)→GET waveforms를 직렬 호출합니다. 두 요청이 성공하면 connected, 완료 후2초 대기하고 반복합니다. probe 성공 때 목록/missing 상태를 갱신합니다. 연결 실패 후 재생을 자동 재전송하지 않습니다. 재생은 이름을 단일 URL path segment로 escape하여 POST하며2xx만 성공입니다. 404는 그 파형만 unavailable로 두고 연결을 유지, 다음 성공 probe에서 해제합니다. 다른 오류는 disconnected입니다. proxy/redirect는 사용하지 않습니다.
+reqwest Client 1개를 앱 전체에서 재사용하고 요청 timeout은500ms입니다. 시작 즉시 GET health(ok=true)→GET waveforms를 직렬 호출합니다. 두 요청이 성공하면 connected, 완료 후2초 대기하고 반복합니다. probe 성공 때 목록/missing 상태를 갱신합니다. 연결 실패 후 재생을 자동 재전송하지 않습니다. 재생은 이름을 단일 URL path segment로 escape하여 POST하며2xx만 성공입니다. 빈 POST에도 `Content-Length: 0`을 명시하여 Windows HTTP.sys의411 거절을 방지합니다. 404는 그 파형만 unavailable로 두고 연결을 유지, 다음 성공 probe에서 해제합니다. 다른 오류는 disconnected입니다. proxy/redirect는 사용하지 않습니다.
 
 홈은 저장되는 전체 on/off와 연결 카드만 활성 기능입니다. profile/latency 카드는 자리 표시자입니다. 웨이브폼은 API 결과만 표시하며 SPEC 분류·설명·모노 원본 ID·검색·고스트 재생을 제공합니다. 툴팁/검색/렌더링에서 `_`를 변형하지 않습니다. off/disconnected/404 파형은 재생 불가입니다. 규칙·연동·설정은 빈 페이지입니다.
 
@@ -129,10 +129,25 @@ Snapshot은 `{enabled, version, plugin:{connected, baseUrl, waveforms, unavailab
 - agent: hook_server/hook_installer 모듈을 채움. 현재 사용자 Claude/Codex 설정을 변경하지 않음.
 - app: 위 어댑터 연결, 규칙/연동/설정 UI 추가. 플러그인 API는 그대로 유지.
 
-## 이번 환경의 검증 범위
+## 검증 결과 (2026-11-16)
 
-TypeScript/Vite build와 workspace cargo fmt를 확인했습니다. 비어 있는 platform/agent crate의 clippy는 경고 없이 통과했습니다. core2개 + plugin HTTP3개 + atomic config store1개 테스트를 작성했습니다. 이 Windows 환경은 MSVC 일부만 있고 Windows SDK import library(`kernel32.lib`)가 없어 cargo test/전체 clippy가 dependency build-script 단계에서 막혔습니다. 따라서 **전체 Rust 컴파일·clippy 무경고·테스트 통과·native build/실행을 확인한 상태가 아닙니다.** macOS 실행도 미검증입니다. 저장소 CI matrix는 준비했지만 이 작업에서 원격 실행하지 않습니다.
+이전 검증을 막았던 Windows SDK/MSVC 미설치 문제는 현재 환경에서 해소됐습니다. Rust1.100.0 stable, Visual Studio Build Tools2022, Windows SDK10.0.26100.0, WebView2 환경에서 다음을 확인했습니다.
 
-Edge headless의 **샘플 IPC fixture**로1600/1100/900px 화면을 확인했습니다. 파형4/3/2열·가로 overflow 없음·검색·underscore·play command·off gate·빈 페이지·콘솔 오류 없음이 확인됐습니다. 이 검사는 실제 Tauri IPC/native tray/HTTP/물리 진동을 실행한 검사가 아닙니다.
+| 검사 | 결과 |
+|---|---|
+| `npm ci`, `npm run build` | TypeScript/Vite 프로덕션 빌드 통과 |
+| `cargo fmt --all -- --check` | workspace 전체 통과 |
+| `cargo clippy --workspace --all-targets --locked -- -D warnings` | 경고 없이 통과 |
+| `cargo test --workspace --locked` | core2개 + plugin HTTP3개 + atomic config store1개, 총6개 통과 |
+| `npm run tauri build -- --debug --no-bundle` | Windows 네이티브 디버그 실행파일 생성 |
+| 실제 Tauri WebView2 앱 + 실행 중인 C# 플러그인 | health/15개 목록, 검색·underscore 보존, subtle_collision 재생 HTTP 성공 |
+| 실제 command/event·파일 저장 | off 상태 재생 차단, on/off 이벤트 push, 설정 파일 반영 후 enabled=true 복원 |
+| 두 번째 실행 | 종료 코드0, 기존 앱 유지·추가 인스턴스 없음 |
+
+실제 플러그인 연동 중 발견한 빈 POST의 HTTP411을 `Content-Length: 0`으로 수정했으며 기존 HTTP 테스트에도 해당 헤더 검사를 넣었습니다. 수정 후 실제 재생 응답은 약1.9ms였으나 단일 측정값으로 평균/성능 보장을 뜻하지 않습니다. 물리적 진동 체감/완료는 API로 확인할 수 없습니다.
+
+앞선 Edge headless의 **샘플 IPC fixture** 검사에서는1600/1100/900px의 파형4/3/2열·가로 overflow 없음·검색·underscore·play command·off gate·빈 페이지·콘솔 오류 없음을 확인했습니다. 이번에는 샘플 대체 없이 실제 Tauri IPC/HTTP로 위 표의 실행 경로까지 확인했습니다. native 앱의 페이지 JS 오류도 없었습니다.
+
+macOS 네이티브 빌드/실행, 트레이 메뉴 직접 클릭·창 닫기→숨김·Dock 재열기와 실제 장치 체감은 수동 검증 항목으로 남습니다. Windows release 빌드/설치 패키지도 이번 검증 범위가 아닙니다. Windows/macOS CI matrix는 준비했지만 원격 실행하지 않았습니다. 마우스/에이전트 등 Step2 기능은 추가하지 않았습니다.
 
 수동 확인 순서: 플러그인 실행→개발 앱 connected/15개 목록→검색과 `_` 확인→각 ▶(실제 진동)→off에서 ▶ 차단→트레이 토글 반영/설정 재실행 유지→플러그인 종료/재실행 시 자동 복구→창 닫기 숨김/트레이 열기→두 번째 실행 기존 창 표시→종료. macOS는 메뉴 막대/template icon/Dock 재열기도 확인합니다.

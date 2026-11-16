@@ -10,31 +10,6 @@ pub struct ConfigStore {
     pub directory: PathBuf,
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn atomic_replacement_and_invalid_save_preserve_the_last_valid_file() {
-        let directory = tempfile::tempdir().unwrap();
-        let store = ConfigStore {
-            directory: directory.path().to_path_buf(),
-        };
-        let mut config = store.load().unwrap();
-        assert!(config.enabled);
-        config.enabled = false;
-        config
-            .extensions
-            .insert("future".into(), serde_json::json!({"rules": []}));
-        store.save(&config).unwrap();
-        assert_eq!(store.load().unwrap(), config);
-        config.version = 99;
-        assert!(store.save(&config).is_err());
-        assert!(!store.load().unwrap().enabled);
-        assert_eq!(std::fs::read_dir(&store.directory).unwrap().count(), 1);
-    }
-}
-
 impl ConfigStore {
     pub fn discover() -> StoreResult<Self> {
         let dirs = ProjectDirs::from("dev", "jwhaptic", "JwHaptic")
@@ -73,5 +48,30 @@ impl ConfigStore {
         #[cfg(unix)]
         fs::File::open(&self.directory)?.sync_all()?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn atomic_replacement_and_invalid_save_preserve_the_last_valid_file() {
+        let directory = tempfile::tempdir().unwrap();
+        let store = ConfigStore {
+            directory: directory.path().to_path_buf(),
+        };
+        let mut config = store.load().unwrap();
+        assert!(config.enabled);
+        config.enabled = false;
+        config
+            .extensions
+            .insert("future".into(), serde_json::json!({"rules": []}));
+        store.save(&config).unwrap();
+        assert_eq!(store.load().unwrap(), config);
+        config.version = 99;
+        assert!(store.save(&config).is_err());
+        assert!(!store.load().unwrap().enabled);
+        assert_eq!(std::fs::read_dir(&store.directory).unwrap().count(), 1);
     }
 }
