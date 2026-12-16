@@ -1,0 +1,40 @@
+#!/bin/sh
+# Runs the local checks before a push that changes the Rust app.
+# Enable once per clone: git config core.hooksPath .githooks
+# Skip in an emergency:  git push --no-verify
+unset GIT_DIR GIT_INDEX_FILE
+zero=0000000000000000000000000000000000000000
+# The last path is an example config that the Rust tests read.
+paths="jwhaptic .githooks src/JwHapticMapper/config.v6.example.json"
+needed=0
+while read -r _ local_sha _ remote_sha; do
+    [ "$local_sha" = "$zero" ] && continue
+    # New branches and unknown remote commits always run the checks.
+    if [ "$remote_sha" = "$zero" ] ||
+        ! git diff --quiet "$remote_sha" "$local_sha" -- $paths 2>/dev/null; then
+        needed=1
+    fi
+done
+[ "$needed" = 1 ] || exit 0
+
+export PATH="$HOME/.cargo/bin:$PATH"
+cd "$(git rev-parse --show-toplevel)/jwhaptic" || exit 1
+if [ -n "$(git status --porcelain -- .)" ]; then
+    echo "[pre-push] 주의: 커밋하지 않은 변경이 있어요. 검사는 현재 파일 기준이에요."
+fi
+step() {
+    name=$1
+    shift
+    echo "[pre-push] $name"
+    "$@" || {
+        echo "[pre-push] 실패: $name. 푸시하지 않았어요." >&2
+        exit 1
+    }
+}
+in_app() { (cd app && "$@"); }
+step "패키지 잠금 파일" in_app npm ci --dry-run --ignore-scripts --no-audit --no-fund --loglevel=error
+step "화면 빌드" in_app npm run build
+step "Rust 형식" cargo +stable fmt --all -- --check
+step "Rust 문제 검사" cargo +stable clippy --workspace --all-targets --locked -- -D warnings
+step "테스트" cargo +stable test --workspace --locked
+echo "[pre-push] 모두 통과했어요. 푸시를 계속해요."

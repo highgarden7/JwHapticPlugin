@@ -120,6 +120,14 @@ UI의 모든 IO는 Tauri command/event를 통해 Rust에서 처리합니다.
 
 ## 검사
 
+원격 CI 없이 로컬 검사를 통과한 뒤 푸시합니다. 클론마다 한 번 실행해 푸시 전 자동 검사를 켜세요.
+
+```sh
+git config core.hooksPath .githooks
+```
+
+이후 `jwhaptic/`이 바뀐 푸시에서 [pre-push](../.githooks/pre-push)가 npm 잠금 파일 동기화와 아래 검사를 실행하고, 하나라도 실패하면 푸시를 막습니다. `app`의 `npm ci`가 먼저 필요합니다. 현재 OS만 검사하므로 macOS 동작과 release 빌드는 따로 확인하세요. 직접 실행할 때:
+
 ```sh
 cd jwhaptic
 cargo fmt --all -- --check
@@ -129,4 +137,4 @@ cd app
 npm run build
 ```
 
-Windows의 Rust/WebView2/실제 플러그인 검증 결과와 수동 체크리스트는 [PARITY.md](docs/PARITY.md)를 참조하세요. macOS 플랫폼 crate는 Windows에서 cross-check했으며 실제 Mac의 앱 빌드/권한/장치 동작은 아직 확인하지 않았습니다. CI는 Windows/macOS 각각 native 빌드·검사를 수행하도록 구성했습니다.
+Windows의 Rust/WebView2/실제 플러그인 검증 결과와 수동 체크리스트는 [PARITY.md](docs/PARITY.md)를 참조하세요. macOS 플랫폼 crate는 Windows에서 cross-check했으며 커밋 `7781eb3`은 GitHub의 macOS 환경에서 테스트와 앱 빌드를 통과했습니다. 실제 Mac의 권한/장치 동작은 아직 확인하지 않았습니다.
