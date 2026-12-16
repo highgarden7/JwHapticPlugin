@@ -6,6 +6,7 @@ use std::{
     fs,
     io::Write,
     path::{Path, PathBuf},
+    time::Duration,
 };
 pub type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;
 const MARKER: &str = "JwHapticMapper:agent-hooks:v1";
@@ -247,7 +248,8 @@ fn read_optional(path: &Path) -> Result<Option<String>> {
 pub fn atomic_backup_write(path: &Path, text: &str) -> Result<()> {
     let parent = path.parent().ok_or("No parent directory")?;
     fs::create_dir_all(parent)?;
-    if let Some(old) = read_optional(path)? {
+    let before = read_optional(path)?;
+    if let Some(old) = &before {
         if old == text {
             return Ok(());
         }
@@ -267,8 +269,40 @@ pub fn atomic_backup_write(path: &Path, text: &str) -> Result<()> {
     let mut temp = tempfile::NamedTempFile::new_in(parent)?;
     temp.write_all(text.as_bytes())?;
     temp.as_file().sync_all()?;
-    temp.persist(path)?;
-    Ok(())
+    persist_with_retry(temp, path, before.as_deref())
+}
+/// Windows refuses to replace a file while a virus scanner, indexer or another
+/// program briefly holds it open. Waits about 0.6 seconds in total, so call this
+/// from a blocking thread. `before` is the content the caller based its edit on.
+fn persist_with_retry(
+    mut temp: tempfile::NamedTempFile,
+    path: &Path,
+    before: Option<&str>,
+) -> Result<()> {
+    let mut delay = Duration::from_millis(10);
+    loop {
+        let error = match temp.persist(path) {
+            Ok(_) => return Ok(()),
+            Err(error) => error,
+        };
+        if !is_transient_lock(&error.error) || delay > Duration::from_millis(320) {
+            return Err(error.into());
+        }
+        temp = error.file;
+        std::thread::sleep(delay);
+        delay *= 2;
+        // Whoever held the file may have been saving it: never overwrite that.
+        // An unreadable file is still locked, so the next attempt decides.
+        if read_optional(path).is_ok_and(|now| now.as_deref() != before) {
+            return Err(
+                "저장하는 동안 다른 프로그램이 파일을 변경했습니다. 다시 시도하세요.".into(),
+            );
+        }
+    }
+}
+fn is_transient_lock(error: &std::io::Error) -> bool {
+    // ERROR_ACCESS_DENIED, ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION
+    cfg!(windows) && matches!(error.raw_os_error(), Some(5 | 32 | 33))
 }
 pub fn forward_script() -> &'static str {
     if cfg!(windows) {
@@ -312,5 +346,58 @@ mod tests {
             fs::write(&path, "{}").unwrap();
             assert!(installer.apply(&stale).is_err());
         }
+    }
+
+    /// Opens the file without FILE_SHARE_DELETE, which blocks replacing it.
+    #[cfg(windows)]
+    fn lock(path: &Path) -> fs::File {
+        use std::os::windows::fs::OpenOptionsExt;
+        const FILE_SHARE_READ_WRITE: u32 = 0x3;
+        fs::OpenOptions::new()
+            .read(true)
+            .share_mode(FILE_SHARE_READ_WRITE)
+            .open(path)
+            .unwrap()
+    }
+    #[cfg(windows)]
+    #[test]
+    fn replacing_a_briefly_locked_file_succeeds_after_release() {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("settings.json");
+        fs::write(&path, "old").unwrap();
+        let held = lock(&path);
+        let release = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(60));
+            drop(held);
+        });
+        atomic_backup_write(&path, "new").unwrap();
+        release.join().unwrap();
+        assert_eq!(fs::read_to_string(&path).unwrap(), "new");
+    }
+    #[cfg(windows)]
+    #[test]
+    fn replacing_a_permanently_locked_file_fails_and_keeps_the_original() {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("settings.json");
+        fs::write(&path, "old").unwrap();
+        let _held = lock(&path);
+        assert!(atomic_backup_write(&path, "new").is_err());
+        assert_eq!(fs::read_to_string(&path).unwrap(), "old");
+    }
+    #[cfg(windows)]
+    #[test]
+    fn retry_never_overwrites_a_change_made_while_waiting() {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("settings.json");
+        fs::write(&path, "changed by another program").unwrap();
+        let _held = lock(&path);
+        let mut temp = tempfile::NamedTempFile::new_in(root.path()).unwrap();
+        temp.write_all(b"new").unwrap();
+        let error = persist_with_retry(temp, &path, Some("old")).unwrap_err();
+        assert!(error.to_string().contains("다른 프로그램"));
+        assert_eq!(
+            fs::read_to_string(&path).unwrap(),
+            "changed by another program"
+        );
     }
 }
