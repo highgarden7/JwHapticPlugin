@@ -619,7 +619,12 @@ try {
     await p.clock.runFor(100);
     assert.equal(await p.getByRole("table").getAttribute("aria-rowcount"), "0");
     await p.clock.runFor(200);
-    assert.equal(await p.getByRole("table").getAttribute("aria-rowcount"), "1");
+    await p.waitForFunction(
+      () =>
+        document
+          .querySelector("[role=table]")
+          ?.getAttribute("aria-rowcount") === "1",
+    );
   });
   await run("G03", async () => {
     const p = await boot(4, () => {}, [row(1)]);
@@ -634,11 +639,10 @@ try {
           ?.getAttribute("aria-rowcount") === "1",
     );
     assert.equal(await p.getByRole("table").getAttribute("aria-rowcount"), "1");
-    assert(
-      (await p.locator(".diagnostics-toolbar").textContent()).includes(
-        "새 이벤트 1개",
-      ),
-    );
+    await p
+      .locator(".diagnostics-toolbar")
+      .filter({ hasText: "새 이벤트 1개" })
+      .waitFor();
     await p.getByRole("button", { name: "재개", exact: true }).click();
     await p.waitForFunction(
       () =>
