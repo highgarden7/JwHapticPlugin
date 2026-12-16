@@ -202,7 +202,7 @@
 | U11 catalog/규칙 그룹/공통 action editor | 없음 | [jwhaptic/app/src-tauri/src/ui_spec.rs::chapter12_dom_contracts_without_screenshots](../jwhaptic/app/src-tauri/src/ui_spec.rs)<br>[DOM U11](../jwhaptic/app/tests/spec-parity.mjs) | 통과 |
 | U12 custom question+stayg condition; unsupported Codex raw.PermissionDenied | 없음 | [jwhaptic/app/src-tauri/src/ui_spec.rs::chapter12_dom_contracts_without_screenshots](../jwhaptic/app/src-tauri/src/ui_spec.rs)<br>[DOM U12](../jwhaptic/app/tests/spec-parity.mjs) | 통과 |
 | U13 조건2개 순서 변경→삭제 | 없음 | [jwhaptic/app/src-tauri/src/ui_spec.rs::chapter12_dom_contracts_without_screenshots](../jwhaptic/app/src-tauri/src/ui_spec.rs)<br>[DOM U13](../jwhaptic/app/tests/spec-parity.mjs) | 통과 |
-| U14 Codex idle; agents tool/foreground10; 감지off | 없음 | [jwhaptic/app/src-tauri/src/ui_spec.rs::chapter12_dom_contracts_without_screenshots](../jwhaptic/app/src-tauri/src/ui_spec.rs)<br>[DOM U14](../jwhaptic/app/tests/spec-parity.mjs) | 차이 발견 |
+| U14 Codex idle; agents tool/foreground10; 감지off | 없음 | [jwhaptic/app/src-tauri/src/ui_spec.rs::chapter12_dom_contracts_without_screenshots](../jwhaptic/app/src-tauri/src/ui_spec.rs)<br>[DOM U14](../jwhaptic/app/tests/spec-parity.mjs) | 통과 |
 | U15 그룹 test event question+cwd C:/stayg, 이후 draft dirty | 없음 | [jwhaptic/app/src-tauri/src/ui_spec.rs::chapter12_dom_contracts_without_screenshots](../jwhaptic/app/src-tauri/src/ui_spec.rs)<br>[DOM U15](../jwhaptic/app/tests/spec-parity.mjs) | 통과 |
 | U16 검색 NEW_의 other waveform→no-match | 없음 | [jwhaptic/app/src-tauri/src/ui_spec.rs::chapter12_dom_contracts_without_screenshots](../jwhaptic/app/src-tauri/src/ui_spec.rs)<br>[DOM U16](../jwhaptic/app/tests/spec-parity.mjs) | 통과 |
 | U17 Mouse sent+disabled 기본→MouseProblemsOnly false | 없음 | [jwhaptic/app/src-tauri/src/ui_spec.rs::chapter12_dom_contracts_without_screenshots](../jwhaptic/app/src-tauri/src/ui_spec.rs)<br>[DOM U17](../jwhaptic/app/tests/spec-parity.mjs) | 통과 |
@@ -218,14 +218,14 @@
 | G04 clear 후 새 capture | 없음 | [jwhaptic/app/src-tauri/src/ui_spec.rs::chapter12_dom_contracts_without_screenshots](../jwhaptic/app/src-tauri/src/ui_spec.rs)<br>[DOM G04](../jwhaptic/app/tests/spec-parity.mjs) | 통과 |
 | G05 Claude만/search stayg/MouseProblemsOnly false 저장 후 VM 재생성 | 없음 | [jwhaptic/app/src-tauri/src/ui_spec.rs::chapter12_dom_contracts_without_screenshots](../jwhaptic/app/src-tauri/src/ui_spec.rs)<br>[DOM G05](../jwhaptic/app/tests/spec-parity.mjs) | 통과 |
 | G06 같은 key0/800ms와3초 뒤 | 없음 | [jwhaptic/app/src-tauri/src/ui_spec.rs::chapter12_dom_contracts_without_screenshots](../jwhaptic/app/src-tauri/src/ui_spec.rs)<br>[DOM G06](../jwhaptic/app/tests/spec-parity.mjs) | 통과 |
-| G07 유일 receipt와 prefix12345678, 이후 같은 후보 추가 | 없음 | [jwhaptic/app/src-tauri/src/ui_spec.rs::chapter12_dom_contracts_without_screenshots](../jwhaptic/app/src-tauri/src/ui_spec.rs)<br>[DOM G07](../jwhaptic/app/tests/spec-parity.mjs) | 차이 발견 |
+| G07 유일 receipt와 prefix12345678, 이후 같은 후보 추가 | 없음 | [jwhaptic/app/src-tauri/src/ui_spec.rs::chapter12_dom_contracts_without_screenshots](../jwhaptic/app/src-tauri/src/ui_spec.rs)<br>[DOM G07](../jwhaptic/app/tests/spec-parity.mjs) | 통과 · Rust 계약 기준 |
 | G08 native viewport에500행 | 없음 | [jwhaptic/app/src-tauri/src/ui_spec.rs::chapter12_dom_contracts_without_screenshots](../jwhaptic/app/src-tauri/src/ui_spec.rs)<br>[DOM G08](../jwhaptic/app/tests/spec-parity.mjs) | 통과 |
 | G09 selection, 넓은/좁은 viewport, deselect | 없음 | [jwhaptic/app/src-tauri/src/ui_spec.rs::chapter12_dom_contracts_without_screenshots](../jwhaptic/app/src-tauri/src/ui_spec.rs)<br>[DOM G09](../jwhaptic/app/tests/spec-parity.mjs) | 통과 |
 | G10 DataGrid | 없음 | [jwhaptic/app/src-tauri/src/ui_spec.rs::chapter12_dom_contracts_without_screenshots](../jwhaptic/app/src-tauri/src/ui_spec.rs)<br>[DOM G10](../jwhaptic/app/tests/spec-parity.mjs) | 통과 |
 | G11 빠른 synthetic wheel128×120=15360개 | 없음 | [jwhaptic/app/src-tauri/src/ui_spec.rs::chapter12_dom_contracts_without_screenshots](../jwhaptic/app/src-tauri/src/ui_spec.rs)<br>[DOM G11](../jwhaptic/app/tests/spec-parity.mjs) | 통과 |
 | L01 Pretendard Regular/Medium/SemiBold/Bold | 없음 | [jwhaptic/app/src-tauri/src/ui_spec.rs::chapter12_dom_contracts_without_screenshots](../jwhaptic/app/src-tauri/src/ui_spec.rs)<br>[DOM L01](../jwhaptic/app/tests/spec-parity.mjs) | 통과 |
 | L02 폭1600/1100/900, 각 페이지 | 없음 | [jwhaptic/app/src-tauri/src/ui_spec.rs::chapter12_dom_contracts_without_screenshots](../jwhaptic/app/src-tauri/src/ui_spec.rs)<br>[DOM L02](../jwhaptic/app/tests/spec-parity.mjs) | 통과 |
-| L03 같은 폭 Home/Waveforms adaptive grid | 없음 | [jwhaptic/app/src-tauri/src/ui_spec.rs::chapter12_dom_contracts_without_screenshots](../jwhaptic/app/src-tauri/src/ui_spec.rs)<br>[DOM L03](../jwhaptic/app/tests/spec-parity.mjs) | 차이 발견 |
+| L03 같은 폭 Home/Waveforms adaptive grid | 없음 | [jwhaptic/app/src-tauri/src/ui_spec.rs::chapter12_dom_contracts_without_screenshots](../jwhaptic/app/src-tauri/src/ui_spec.rs)<br>[DOM L03](../jwhaptic/app/tests/spec-parity.mjs) | 통과 |
 | L04 진단 페이지 | 없음 | [jwhaptic/app/src-tauri/src/ui_spec.rs::chapter12_dom_contracts_without_screenshots](../jwhaptic/app/src-tauri/src/ui_spec.rs)<br>[DOM L04](../jwhaptic/app/tests/spec-parity.mjs) | 통과 |
 | L05 규칙 펼침·agent sequence/conditions/raw·approval repeat 펼침 | 없음 | [jwhaptic/app/src-tauri/src/ui_spec.rs::chapter12_dom_contracts_without_screenshots](../jwhaptic/app/src-tauri/src/ui_spec.rs)<br>[DOM L05](../jwhaptic/app/tests/spec-parity.mjs) | 통과 |
 | L06 reminder/duck 설정 펼침 | 없음 | [jwhaptic/app/src-tauri/src/ui_spec.rs::chapter12_dom_contracts_without_screenshots](../jwhaptic/app/src-tauri/src/ui_spec.rs)<br>[DOM L06](../jwhaptic/app/tests/spec-parity.mjs) | 통과 |
@@ -233,7 +233,7 @@
 | L08 navigation→Settings OpenLog→Back→source Codex 최근 수신 | 없음 | [jwhaptic/app/src-tauri/src/ui_spec.rs::chapter12_dom_contracts_without_screenshots](../jwhaptic/app/src-tauri/src/ui_spec.rs)<br>[DOM L08](../jwhaptic/app/tests/spec-parity.mjs) | 통과 |
 | L09 native NavigationView frame, 각 폭·페이지 | 없음 | [jwhaptic/app/src-tauri/src/ui_spec.rs::chapter12_dom_contracts_without_screenshots](../jwhaptic/app/src-tauri/src/ui_spec.rs)<br>[DOM L09](../jwhaptic/app/tests/spec-parity.mjs) | 통과 |
 
-WPF glyph 값·Notification 이벤트·DataGrid recycling·NavigationView frame의 타입 비교는 DOM 아이콘 구분, 배치 갱신, 가상 행 수, 단일 스크롤의 관찰 결과로 대응했다. G07은 C#의 추정 메타데이터 계약과 Rust의 명시적 receipt ID 계약 차이를 그대로 비교한다.
+WPF glyph 값·Notification 이벤트·DataGrid recycling·NavigationView frame의 타입 비교는 DOM 아이콘 구분, 배치 갱신, 가상 행 수, 단일 스크롤의 관찰 결과로 대응했다. G07은 의도된 설계 차이이므로 C#의 추정 메타데이터 계약 대신 Rust의 명시적 receipt ID 계약을 검사한다.
 
 ## 배포 12개
 
@@ -254,19 +254,21 @@ WPF glyph 값·Notification 이벤트·DataGrid recycling·NavigationView frame�
 | B11 stable core+desktop8.0.1 | 없음 | 적용 제외 · .NET desktop runtime 전용 |
 | B12 minimum8.0.34 요청에8.0.1만 | 없음 | 적용 제외 · .NET desktop runtime 전용 |
 
-## 발견한 차이
+## 발견한 차이와 처리
 
-### U14 질문 감지 off 표시
+2026-12-16에 세 항목을 모두 처리했다.
 
-Codex 질문 감지를 off로 저장한 뒤에도 상태 설명에 `auto는 휴리스틱 사용 중`이 표시된다. C# 기대값은 `꺼짐`이다. 매핑/저장은 off를 보존하며 비교 테스트가 표시 차이를 검출한다. [IntegrationsPage.tsx](../jwhaptic/app/src/pages/IntegrationsPage.tsx)
+### U14 질문 감지 off 표시 · 앱 수정
 
-### G07 반복 입력의 원본 메타데이터
+Codex 질문 감지를 off로 저장한 뒤에도 상태 설명에 `auto는 휴리스틱 사용 중`이 표시됐다. C#처럼 off·tool·heuristic·auto 모드별 상태를 표시한다. [IntegrationsPage.tsx](../jwhaptic/app/src/pages/IntegrationsPage.tsx)
 
-C#은 같은 source/hook/tool/project의 후보가 여러 개면 receipt를 비우고 복사를 막는다. Rust는 수신 시 부여한 receipt ID로 연결해 같은 필드의 이벤트가 반복되어도 원본 JSON을 제공한다. 기존 Rust 이식 문서에도 기록된 계약 차이다. [PARITY.md](../jwhaptic/docs/PARITY.md)
+### G07 반복 입력의 원본 메타데이터 · 검사 기준 수정
 
-### L03 1100px 웨이브폼 열 수
+C#은 같은 source/hook/tool/project의 후보가 여러 개면 receipt를 비우고 복사를 막는다. Rust는 수신 시 부여한 receipt ID로 연결하므로 이 제한이 필요 없다. 검사는 같은 필드의 이벤트가 각각 자기 원본 JSON에 연결되는지, receipt ID가 없는 이벤트만 복사가 막히는지 확인한다. [PARITY.md](../jwhaptic/docs/PARITY.md)
 
-C# LayoutChecks는 viewport 1100px 이상에서 웨이브폼 wide4열을 기대한다. 현재 Rust CSS는 1400px 미만에서 3열이므로 1100px에서 비교 검사가 실패한다. [styles.css](../jwhaptic/app/src/styles.css)
+### L03 1100px 웨이브폼 열 수 · 앱 수정
+
+1400px 미만에서 3열이던 규칙을 제거해 C#처럼 1100px 이상에서 4열, 760px 이상에서 2열로 표시한다. [styles.css](../jwhaptic/app/src/styles.css)
 
 ## 최종 실행
 
@@ -279,12 +281,12 @@ cargo test --workspace --no-fail-fast
 
 | 집계 | 결과 |
 |---|---|
-| Rust 실행 함수 | 110개 · 109 통과 / UI 비교 러너 1 실패 / ignored 0 |
+| Rust 실행 함수 | 110개 · 110 통과 / ignored 0 |
 | 기존 Rust 함수 대비 추가 | 80개 |
 | 핵심 C# 케이스 | 117개 통과 |
-| UI·진단·레이아웃 C# 행 | 43개 중 40 통과 / U14·G07·L03 차이 발견 |
+| UI·진단·레이아웃 C# 행 | 43개 통과 / G07은 Rust 계약 기준 |
 | 배포 | B01–B06 대응 구현 없음 / B07–B12 플랫폼 적용 제외 |
-| 15,360개 synthetic wheel·120 배치 | 최종 1그룹 ×500, 렌더·스크롤 배치 P95 82.3ms |
-| 명령 종료 코드 | 101 |
+| 15,360개 synthetic wheel·120 배치 | 최종 1그룹 ×500, 렌더·스크롤 배치 P95 95.3ms |
+| 명령 종료 코드 | 0 |
 
-비교 실패 assertion은 활성 상태로 남아 있다. 테스트 결과는 단위·mock HTTP·DOM 환경의 검증이며 실제 장치 체감과 native macOS 실행은 검증 범위에 포함하지 않았다.
+테스트 결과는 단위·mock HTTP·DOM 환경의 검증이며 실제 장치 체감과 native macOS 실행은 검증 범위에 포함하지 않았다.

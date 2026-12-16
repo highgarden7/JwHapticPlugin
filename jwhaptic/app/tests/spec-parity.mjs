@@ -707,12 +707,28 @@ try {
     );
     await p.getByRole("button", { name: "원본 JSON 펼치기" }).click();
     assert((await p.locator(".raw-json").textContent()).includes("1"));
-    await emit(p, [row(3), row(2)]);
+    // C# guesses the receipt from shared fields and hides it when candidates are
+    // ambiguous. Rust correlates by receipt ID, so identical events must each
+    // resolve to their own JSON, and only an event without an ID is blocked.
+    await emit(p, [row(4, { receiptId: null }), row(3), row(2)]);
     await p.clock.runFor(300);
+    const copy = p.getByRole("button", { name: "복사", exact: true });
+    for (const [index, receipt] of [
+      [1, 3],
+      [2, 2],
+    ]) {
+      await p.locator(".diagnostic-row").nth(index).click();
+      assert(await copy.isEnabled());
+      await p.getByRole("button", { name: "원본 JSON 펼치기" }).click();
+      await p
+        .locator(".raw-json")
+        .filter({ hasText: JSON.stringify({ receipt }) })
+        .waitFor();
+    }
     await p.locator(".diagnostic-row").first().click();
     assert(
-      await p.getByRole("button", { name: "복사", exact: true }).isDisabled(),
-      "C# hides ambiguous receipt metadata when identical candidates exist",
+      await copy.isDisabled(),
+      "an event without a receipt ID must not offer raw JSON",
     );
   });
   await run("G08", async () => {
