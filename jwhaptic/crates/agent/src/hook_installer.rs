@@ -274,7 +274,7 @@ pub fn atomic_backup_write(path: &Path, text: &str) -> Result<()> {
 /// Windows refuses to replace a file while a virus scanner, indexer or another
 /// program briefly holds it open. Waits about 0.6 seconds in total, so call this
 /// from a blocking thread. `before` is the content the caller based its edit on.
-fn persist_with_retry(
+pub fn persist_with_retry(
     mut temp: tempfile::NamedTempFile,
     path: &Path,
     before: Option<&str>,

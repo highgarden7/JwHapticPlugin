@@ -94,12 +94,14 @@ impl ConfigStore {
     pub fn save(&self, config: &Config) -> StoreResult<()> {
         config.validate()?;
         fs::create_dir_all(&self.directory)?;
+        let path = self.directory.join("config.json");
+        let before = fs::read_to_string(&path).ok();
         // Same-directory replacement: no delete-before-rename gap on Windows.
         let mut temp = tempfile::NamedTempFile::new_in(&self.directory)?;
         temp.write_all(&serde_json::to_vec_pretty(config)?)?;
         temp.write_all(b"\n")?;
         temp.as_file().sync_all()?;
-        temp.persist(self.directory.join("config.json"))?;
+        jwhaptic_agent::hook_installer::persist_with_retry(temp, &path, before.as_deref())?;
         #[cfg(unix)]
         fs::File::open(&self.directory)?.sync_all()?;
         Ok(())
@@ -147,6 +149,42 @@ mod tests {
             .find(|p| p.to_string_lossy().ends_with(".bak.json"))
             .unwrap();
         assert_eq!(fs::read_to_string(backup).unwrap(), original);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn save_waits_for_a_brief_lock_and_keeps_the_file_under_a_permanent_one() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let directory = tempfile::tempdir().unwrap();
+        let store = ConfigStore {
+            directory: directory.path().into(),
+        };
+        let mut config = store.load().unwrap();
+        // Sharing read and write but not delete blocks replacing the file.
+        let lock = || {
+            fs::OpenOptions::new()
+                .read(true)
+                .share_mode(0x3)
+                .open(directory.path().join("config.json"))
+                .unwrap()
+        };
+        let held = lock();
+        let release = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(60));
+            drop(held);
+        });
+        config.enabled = false;
+        store.save(&config).unwrap();
+        release.join().unwrap();
+        assert!(!store.load().unwrap().enabled);
+
+        let held = lock();
+        config.enabled = true;
+        assert!(store.save(&config).is_err());
+        drop(held);
+        assert!(!store.load().unwrap().enabled);
+        // Failed and retried saves leave no temporary files behind.
+        assert_eq!(fs::read_dir(directory.path()).unwrap().count(), 1);
     }
 
     #[test]
