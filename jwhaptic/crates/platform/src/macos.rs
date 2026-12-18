@@ -83,7 +83,7 @@ pub fn start_hook(buffer: Arc<InputBuffer>) -> Result<Box<dyn InputHook>, String
             else if let Some(input)=input { emit(input); }
             CallbackResult::Keep
         });
-        let Ok(tap)=tap else { let _=ready.send(Err("macOS 입력 모니터링 권한이 필요합니다. 시스템 설정에서 JwHaptic을 허용한 뒤 다시 실행하세요.".to_string())); return; };
+        let Ok(tap)=tap else { let _=ready.send(Err("macOS 입력 모니터링 권한이 필요합니다. 시스템 설정에서 highgardenHaptic을 허용한 뒤 다시 실행하세요.".to_string())); return; };
         let Ok(source)=tap.mach_port().create_runloop_source(0) else { let _=ready.send(Err("이벤트 루프를 생성하지 못했습니다".into())); return; };
         let run_loop=CFRunLoop::get_current(); unsafe { run_loop.add_source(&source,kCFRunLoopCommonModes); } tap.enable(); buffer.alive.store(true,Ordering::Release); let _=ready.send(Ok(run_loop.clone()));
         // A short run-in-mode permits re-enabling a tap disabled by the OS.

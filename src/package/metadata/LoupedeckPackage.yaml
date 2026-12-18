@@ -9,10 +9,10 @@ type: plugin4
 name: JwHaptic
 
 # Plugin name that is shown to the user.
-displayName: JwHaptic
+displayName: highgardenHaptic
 
 # Short description of the plugin.
-description: Add a short description of the plugin here.
+description: Local haptic event bridge for MX Master 4, used by the highgardenHaptic app.
 
 # Name of the plugin library file.
 pluginFileName: JwHapticPlugin.dll
@@ -37,7 +37,7 @@ pluginFolderWin: bin
 
 # Location of plugin files on macOS (relative to the plugin base directory).
 # This parameter is required to support Mac.
-#pluginFolderMac: bin
+pluginFolderMac: bin
 
 # List of devices the plugin is optimized for.
 supportedDevices:

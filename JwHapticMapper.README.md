@@ -1,4 +1,4 @@
-# JwHapticMapper — 마우스 활성화 리마인드 (v6)
+# highgardenHaptic — 마우스 활성화 리마인드 (v6)
 
 .NET 8 WPF-UI 트레이 앱. 전역 마우스 입력과 Claude Code/Codex hook을 로컬 Logi 플러그인의 HTTP 햅틱 API로 연결합니다. 앱 패키지는 WPF-UI만 사용하며, hook 테스트 프로젝트에 xUnit을 사용합니다.
 

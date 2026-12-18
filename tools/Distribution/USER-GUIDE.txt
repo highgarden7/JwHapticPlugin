@@ -1,4 +1,4 @@
-JwHapticMapper · Windows x64 체험판
+highgardenHaptic · Windows x64 체험판
 
 시작 방법
 1. ZIP 파일을 폴더에 모두 압축 해제하세요. ZIP 안에서 직접 실행하지 마세요.

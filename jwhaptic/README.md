@@ -1,4 +1,4 @@
-# JwHaptic — Rust + Tauri
+# highgardenHaptic — Rust + Tauri
 
 MX Master 4 햅틱 매퍼의 Rust/Tauri 구현입니다. C# 동작 명세 [SPEC.md](docs/SPEC.md)를 기준으로 마우스 규칙·프로필·에이전트 알림·덕킹·반복·마우스 활성화 리마인드를 이식했습니다. 기존 C# 앱/Logi 플러그인 코드는 변경하지 않습니다. 이식 범위와 검증의 한계는 [PARITY.md](docs/PARITY.md)에 정리했습니다.
 
@@ -120,7 +120,7 @@ UI의 모든 IO는 Tauri command/event를 통해 Rust에서 처리합니다.
 
 ## 검사
 
-원격 CI 없이 로컬 검사를 통과한 뒤 푸시합니다. 클론마다 한 번 실행해 푸시 전 자동 검사를 켜세요.
+원격 CI 없이 로컬 검사를 통과한 뒤 푸시합니다. 예외로 macOS 설치 파일만 GitHub Actions의 `macOS build`를 직접 실행해 만듭니다. 클론마다 한 번 실행해 푸시 전 자동 검사를 켜세요.
 
 ```sh
 git config core.hooksPath .githooks

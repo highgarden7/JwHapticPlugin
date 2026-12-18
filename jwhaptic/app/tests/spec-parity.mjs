@@ -65,11 +65,17 @@ const row = (id, overrides = {}) => ({
   ...overrides,
 });
 
-async function boot(section = 0, patch = () => {}, events = []) {
+async function boot(
+  section = 0,
+  patch = () => {},
+  events = [],
+  locale = "ko-KR",
+) {
   const fixture = structuredClone(config);
   patch(fixture);
   const context = await browser.newContext({
     viewport: { width: 1100, height: 900 },
+    locale,
   });
   contexts.push(context);
   const page = await context.newPage();
@@ -204,6 +210,45 @@ const approval = (p) =>
   p.locator(".row-opener").filter({ hasText: "승인 대기" }).first();
 
 try {
+  await run("U43", async () => {
+    const sample = row(1, { reason: "알림 재생 중" });
+    const p = await boot(0, () => {}, [sample], "en-US");
+    const korean = () =>
+      p.locator("body").evaluate((body) => {
+        const labels = [...body.querySelectorAll("*")].flatMap((e) =>
+          ["aria-label", "title", "placeholder"].map((n) => e.getAttribute(n)),
+        );
+        return [body.innerText, ...labels].filter((s) => /[가-힣]/.test(s));
+      });
+    for (let i = 0; i < 5; i++) {
+      await p.locator(".nav-item").nth(i).click();
+      for (const item of await p.locator("summary").all()) await item.click();
+      const opener = p.locator(".row-opener:not([disabled])").first();
+      if (await opener.count()) await opener.click();
+      assert.deepEqual(await korean(), [], `page ${i}`);
+    }
+    await setting(p, "Open event log").getByRole("button").click();
+    await p.clock.runFor(300);
+    await p.locator(".diagnostic-row").first().click();
+    assert.deepEqual(await korean(), [], "diagnostics");
+    await p.locator(".nav-item").nth(4).click();
+    await setting(p, "Long press time").locator("input").fill("700");
+    const toggle = (name) => p.getByRole("button", { name, exact: true });
+    await toggle("Kor").click();
+    assert.equal(
+      await setting(p, "길게 누르기 시간").locator("input").inputValue(),
+      "700",
+    );
+    assert(!(await saveButton(p).isDisabled()));
+    await p.reload();
+    await p.locator(".dot.connected").waitFor();
+    assert.equal(await toggle("Kor").getAttribute("aria-pressed"), "true");
+    await toggle("Eng").click();
+    assert.equal(await p.locator("h1").textContent(), "Home");
+    const calls = await p.evaluate(() => window.__fixture.calls);
+    assert.equal(calls.at(-1).command, "set_tray_language");
+    assert.equal(calls.at(-1).args.language, "en");
+  });
   await run("U01", async () => {
     const p = await boot(1, (c) => {
       c.profiles[0].rules[0].minIntervalMs = 5000;

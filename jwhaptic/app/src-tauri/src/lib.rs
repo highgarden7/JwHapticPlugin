@@ -37,6 +37,9 @@ struct AppState {
     store: ConfigStore,
     plugin: Arc<PluginService>,
     toggle: CheckMenuItem<tauri::Wry>,
+    tray_open: MenuItem<tauri::Wry>,
+    tray_quit: MenuItem<tauri::Wry>,
+    english: std::sync::atomic::AtomicBool,
     shutdown: watch::Sender<bool>,
     runtime: Arc<RuntimeService>,
     input_hook: StdMutex<Option<Box<dyn InputHook>>>,
@@ -60,6 +63,23 @@ fn emit_snapshot(app: &tauri::AppHandle, snapshot: &Snapshot) {
     if let Err(error) = app.emit(STATE_EVENT, snapshot) {
         tracing::error!(%error, "UI state event failed");
     }
+}
+
+#[tauri::command]
+fn set_tray_language(state: State<'_, AppState>, language: String) -> Result<(), String> {
+    let english = language == "en";
+    let (open, toggle, quit) = if english {
+        ("Open", "Haptics on/off", "Quit")
+    } else {
+        ("열기", "햅틱 켜기·끄기", "종료")
+    };
+    state.tray_open.set_text(open).map_err(|e| e.to_string())?;
+    state.toggle.set_text(toggle).map_err(|e| e.to_string())?;
+    state.tray_quit.set_text(quit).map_err(|e| e.to_string())?;
+    state
+        .english
+        .store(english, std::sync::atomic::Ordering::Relaxed);
+    Ok(())
 }
 
 #[tauri::command]
@@ -418,7 +438,7 @@ fn init_logging(store: &ConfigStore) -> StoreResult<tracing_appender::non_blocki
 
 pub fn run() {
     if let Err(error) = run_app() {
-        eprintln!("JwHaptic startup failed: {error}");
+        eprintln!("highgardenHaptic startup failed: {error}");
         std::process::exit(1);
     }
 }
@@ -443,6 +463,7 @@ fn run_app() -> StoreResult<()> {
         .invoke_handler(tauri::generate_handler![
             get_snapshot,
             copy_text,
+            set_tray_language,
             set_enabled,
             play_waveform,get_config,save_config,import_legacy_config,preview_action,reconnect_plugin,clear_pending,get_event_detail,preview_hook_change,apply_hook_change,integration_info,send_agent_test,reminder_test,open_log_folder
         ])
@@ -466,6 +487,9 @@ fn run_app() -> StoreResult<()> {
                 store,
                 plugin: plugin.clone(),
                 toggle,
+                tray_open: open,
+                tray_quit: quit,
+                english: std::sync::atomic::AtomicBool::new(false),
                 shutdown,
                 runtime,
                 input_hook:StdMutex::new(hook),
@@ -479,7 +503,7 @@ fn run_app() -> StoreResult<()> {
                     32,
                 ))
                 .icon_as_template(cfg!(target_os = "macos"))
-                .tooltip("JwHaptic")
+                .tooltip("highgardenHaptic")
                 .menu(&menu)
                 .show_menu_on_left_click(true)
                 .on_menu_event(|app, event| match event.id.as_ref() {
@@ -515,13 +539,14 @@ fn run_app() -> StoreResult<()> {
                         _ = timer.tick() => {
                             let snapshot = handle.state::<AppState>().snapshot().await;
                             let json=serde_json::to_string(&snapshot).unwrap_or_default();if json!=previous{emit_snapshot(&handle,&snapshot);previous=json;}
-                            let status=(snapshot.enabled,snapshot.plugin.connected,snapshot.runtime.pending_count>0);
+                            let english=handle.state::<AppState>().english.load(std::sync::atomic::Ordering::Relaxed);
+                            let status=(snapshot.enabled,snapshot.plugin.connected,snapshot.runtime.pending_count>0,english);
                             if tray_state!=Some(status){tray_state=Some(status);if let Some(tray)=handle.tray_by_id("main-tray"){
                                 let mut pixels=include_bytes!("../icons/tray.rgba").to_vec();let color=if !status.0{[168,168,179]}else if status.1{[108,203,95]}else{[255,138,128]};
                                 if !cfg!(target_os="macos"){for p in pixels.as_chunks_mut::<4>().0{if p[3]>0{p[..3].copy_from_slice(&color);}}}
                                 if status.2{for y in 23..31{for x in 23..31{if (x-27i32).pow(2)+(y-27i32).pow(2)<=16{let offset=((y*32+x)*4) as usize;pixels[offset..offset+4].copy_from_slice(&[242,184,75,255]);}}}}
                                 if let Err(error)=tray.set_icon(Some(tauri::image::Image::new_owned(pixels,32,32))){tracing::warn!(%error,"Tray icon update failed");}
-                                if let Err(error)=tray.set_tooltip(Some(format!("JwHaptic · 대기 알림 {}개",snapshot.runtime.pending_count))){tracing::warn!(%error,"Tray tooltip update failed");}
+                                if let Err(error)=tray.set_tooltip(Some(if english{format!("highgardenHaptic · Pending alerts: {}",snapshot.runtime.pending_count)}else{format!("highgardenHaptic · 대기 알림 {}개",snapshot.runtime.pending_count)})){tracing::warn!(%error,"Tray tooltip update failed");}
                             }}
                         }
                         _ = event_shutdown.changed() => break,
@@ -530,7 +555,7 @@ fn run_app() -> StoreResult<()> {
             });
             match setup_watcher(app.handle()){Ok(watcher)=>*app.state::<AppState>().watcher.lock().unwrap_or_else(|p|p.into_inner())=Some(watcher),Err(error)=>tracing::error!(%error,"Config watcher failed")};
             tauri::async_runtime::spawn(plugin.monitor(receiver));
-            tracing::info!("JwHaptic mapper started");
+            tracing::info!("highgardenHaptic mapper started");
             Ok(())
         })
         .on_window_event(|window, event| {
