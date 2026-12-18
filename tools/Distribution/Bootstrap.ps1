@@ -69,7 +69,7 @@ catch {
     Write-Host $_.Exception.Message -ForegroundColor Red
     if (-not $CheckOnly -and -not $DownloadOnly) {
         Add-Type -AssemblyName System.Windows.Forms
-        [System.Windows.Forms.MessageBox]::Show($_.Exception.Message + "`r`n`r`nInternet access is required for the first runtime installation. You can also install .NET 8 Desktop Runtime x64 from https://dotnet.microsoft.com/download/dotnet/8.0 and run START again.", 'JwHaptic startup') | Out-Null
+        [System.Windows.Forms.MessageBox]::Show($_.Exception.Message + "`r`n`r`nInternet access is required for the first runtime installation. You can also install .NET 8 Desktop Runtime x64 from https://dotnet.microsoft.com/download/dotnet/8.0 and run START again.", 'highgardenHaptic startup') | Out-Null
     }
     exit 1
 }

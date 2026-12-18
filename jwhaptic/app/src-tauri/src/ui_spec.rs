@@ -89,5 +89,5 @@ fn chapter12_dom_contracts_without_screenshots() {
     );
     let results: serde_json::Value =
         serde_json::from_slice(&std::fs::read(report).unwrap()).unwrap();
-    assert_eq!(results.as_array().unwrap().len(), 42);
+    assert_eq!(results.as_array().unwrap().len(), 43);
 }

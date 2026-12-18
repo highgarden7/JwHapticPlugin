@@ -42,6 +42,7 @@ nav { display: grid; gap: 4px; }
 .version { padding: 16px; font-size: var(--size-secondary); color: var(--secondary); }
 .page-scroll { flex: 1; min-width: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
 .page-content { width: 100%; max-width: 1264px; padding: 32px; margin: 0 auto; }
+.topbar { display: flex; justify-content: flex-end; flex-shrink: 0; margin-bottom: 12px; }
 .page-header { display: flex; justify-content: space-between; gap: 24px; align-items: center; margin-bottom: 32px; }
 .page-header p { color: var(--secondary); margin-top: 8px; }
 .master-toggle { background: var(--card); border: 1px solid var(--border); padding: 16px 20px; display: flex; align-items: center; gap: 32px; text-align: left; flex-shrink: 0; }

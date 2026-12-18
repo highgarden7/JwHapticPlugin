@@ -41,9 +41,9 @@ internal sealed class StartForm : Form
     public StartForm(string root)
     {
         _root = root;
-        Text = "JwHaptic 시작"; ClientSize = new Size(610, 280); MinimumSize = Size; StartPosition = FormStartPosition.CenterScreen;
+        Text = "highgardenHaptic 시작"; ClientSize = new Size(610, 280); MinimumSize = Size; StartPosition = FormStartPosition.CenterScreen;
         Font = new Font("Segoe UI", 10); BackColor = Color.FromArgb(24, 24, 27); ForeColor = Color.FromArgb(242, 242, 244);
-        var title = new Label { Text = "JwHapticMapper", Dock = DockStyle.Top, Height = 60, Padding = new Padding(24, 16, 0, 0), Font = new Font("Segoe UI", 19, FontStyle.Bold) };
+        var title = new Label { Text = "highgardenHaptic", Dock = DockStyle.Top, Height = 60, Padding = new Padding(24, 16, 0, 0), Font = new Font("Segoe UI", 19, FontStyle.Bold) };
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 64, Padding = new Padding(20, 8, 0, 8) };
         buttons.Controls.Add(_retry); buttons.Controls.Add(_options);
         Controls.Add(_status); Controls.Add(buttons); Controls.Add(title);

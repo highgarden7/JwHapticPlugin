@@ -30,3 +30,4 @@ export const testAgent = (source: string, eventKey: string, cwd: string, delayMs
 export const testReminder = (source: string) => invoke<void>('reminder_test', { source });
 export const openLogs = () => invoke<void>('open_log_folder');
 export const copyText = (text: string) => invoke<void>('copy_text', { text });
+export const setTrayLanguage = (language: string) => invoke<void>('set_tray_language', { language });

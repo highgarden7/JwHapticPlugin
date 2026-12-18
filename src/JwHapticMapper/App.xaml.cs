@@ -81,7 +81,7 @@ public partial class App : Application
             menu.Items.Add(_toggle);
             menu.Items.Add("종료", null, async (_, _) => await ExitAsync());
             _icons = new TrayIcons();
-            _tray = new Forms.NotifyIcon { Icon = _icons.Disconnected, Text = "JwHapticMapper", ContextMenuStrip = menu, Visible = true };
+            _tray = new Forms.NotifyIcon { Icon = _icons.Disconnected, Text = "highgardenHaptic", ContextMenuStrip = menu, Visible = true };
             _tray.DoubleClick += (_, _) => OpenWindow();
             _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
             _timer.Tick += (_, _) =>
@@ -90,7 +90,7 @@ public partial class App : Application
                 var state = !_dispatcher.Enabled ? "꺼짐" : _dispatcher.Snapshot().Connection == "connected" ? "연결됨" : "끊김";
                 bool pending = _dispatcher.Snapshot().PendingReminders > 0;
                 string trayState = state + (pending ? "/pending" : "");
-                if (_trayState != trayState) { _trayState = trayState; _tray.Icon = state == "꺼짐" ? _icons.Disabled : state == "연결됨" ? pending ? _icons.ConnectedPending : _icons.Connected : pending ? _icons.DisconnectedPending : _icons.Disconnected; _tray.Text = "JwHapticMapper · " + state + (pending ? " · 대기 알림" : ""); }
+                if (_trayState != trayState) { _trayState = trayState; _tray.Icon = state == "꺼짐" ? _icons.Disabled : state == "연결됨" ? pending ? _icons.ConnectedPending : _icons.Connected : pending ? _icons.DisconnectedPending : _icons.Disconnected; _tray.Text = "highgardenHaptic · " + state + (pending ? " · 대기 알림" : ""); }
                 int errors = _hook.TakeCallbackErrors();
                 if (errors > 0) AppLog.Write($"Mouse callback exceptions: {errors}");
             };
@@ -98,7 +98,7 @@ public partial class App : Application
             OpenWindow();
             AppLog.Write("Application started; mouse hook installed");
         }
-        catch (Exception ex) { AppLog.Write("Startup failed", ex); MessageBox.Show(ex.Message, "JwHapticMapper 시작 실패"); await ExitAsync(); }
+        catch (Exception ex) { AppLog.Write("Startup failed", ex); MessageBox.Show(ex.Message, "highgardenHaptic 시작 실패"); await ExitAsync(); }
     }
     private void OpenWindow() { _window?.Show(); if (_window != null) { _window.WindowState = WindowState.Normal; _window.Activate(); } }
     private async Task<bool> CheckConnectionAsync()

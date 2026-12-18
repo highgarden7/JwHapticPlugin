@@ -66,7 +66,7 @@ public sealed class IntegrationSourceViewModel : ObservableObject
                 var plan = installer.Plan(Source, install, editor.AgentMappings.ToMappings());
                 if (!confirm(plan)) return;
                 installer.Apply(plan); Registration = installer.IsInstalled(Source) ? "hook 등록됨" : "hook 미등록";
-                Message = install ? "등록했습니다. 새 세션에서 확인하세요." + (IsCodex ? " Codex는 /hooks 검토·신뢰가 필요합니다." : "") : "JwHapticMapper 항목만 제거했습니다.";
+                Message = install ? "등록했습니다. 새 세션에서 확인하세요." + (IsCodex ? " Codex는 /hooks 검토·신뢰가 필요합니다." : "") : "highgardenHaptic 항목만 제거했습니다.";
                 Raise(nameof(Message)); Raise(nameof(Registration));
             }
             catch (Exception ex) { Fail(ex); }

@@ -1,0 +1,32 @@
+# Builds the macOS installer, which cannot be made on Windows.
+# Runs only when started by hand. Other checks stay in .githooks/pre-push.
+name: macOS build
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  dmg:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: jwhaptic
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: jwhaptic/app/package-lock.json
+      - run: rustup toolchain install stable --profile minimal --target aarch64-apple-darwin,x86_64-apple-darwin
+      - run: npm ci
+        working-directory: jwhaptic/app
+      - run: npm run build
+        working-directory: jwhaptic/app
+      - run: cargo +stable test --workspace --locked
+      - run: npm run tauri -- build --target universal-apple-darwin --bundles dmg
+        working-directory: jwhaptic/app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-dmg
+          path: jwhaptic/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+          if-no-files-found: error
